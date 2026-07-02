@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Tristar Badminton Academy{% endblock %}</title>
+    <!-- Premium Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome Vector Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Main Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Website Favicon / Title Image Icon -->
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/logo.png') }}">
+    <script>
+        window.currentUser = {
+            id: {{ user.id | tojson if user else 'null' }},
+            name: {{ user.name | tojson if user else 'null' }},
+            email: {{ user.email | tojson if user else 'null' }},
+            mobile: {{ user.mobile | tojson if user else 'null' }}
+        };
+    </script>
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="dark-theme">
+
+    <!-- Global App Header -->
+    <header class="app-header">
+        <div class="header-container">
+            <button class="hamburger-btn" id="sidebar-toggle" aria-label="Toggle Navigation">
+                <i class="fa-solid fa-bars-staggered"></i>
+            </button>
+            <div class="app-logo">
+                <a href="{{ url_for('home') }}">
+                    <span><span class="logo-accent">Tristar</span> Badminton</span>
+                </a>
+            </div>
+            <div class="user-status-indicator">
+                {% if user %}
+                    <a href="{{ url_for('profile_page') }}" class="user-badge" title="Go to Dashboard">
+                        <i class="fa-solid fa-user-circle"></i>
+                        <span class="user-name-text">{{ user.name.split()[0] }}</span>
+                        {% if user.role == 'admin' %}
+                            <span class="admin-tag">Admin</span>
+                        {% endif %}
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('login_page') }}" class="btn-login-header">
+                        <i class="fa-solid fa-arrow-right-to-bracket"></i> Login
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <!-- Interactive Sidebar Drawer -->
+    <aside class="sidebar-drawer" id="app-sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Tristar Logo" class="sidebar-logo-img">
+                <span><span class="logo-accent">Tristar</span> Academy</span>
+            </div>
+            <button class="close-sidebar-btn" id="sidebar-close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <nav class="sidebar-menu">
+            <a href="{{ url_for('home') }}" class="menu-item {% if request.path == '/' %}active{% endif %}">
+                <i class="fa-solid fa-house-chimney"></i> <span>Home</span>
+            </a>
+            {% if user %}
+                <a href="{{ url_for('booking_page') }}" class="menu-item {% if request.path == '/booking' %}active{% endif %}">
+                    <i class="fa-solid fa-calendar-check"></i> <span>Book Slot</span>
+                </a>
+                <a href="{{ url_for('profile_page') }}" class="menu-item {% if request.path == '/profile' and not request.args.get('tab') %}active{% endif %}">
+                    <i class="fa-solid fa-address-card"></i> <span>My Bookings</span>
+                </a>
+                <a href="{{ url_for('home') }}#book-membership" class="menu-item">
+                    <i class="fa-solid fa-id-card"></i> <span>Book Membership</span>
+                </a>
+                <a href="{{ url_for('profile_page') }}?tab=support" class="menu-item {% if request.path == '/profile' and request.args.get('tab') == 'support' %}active{% endif %}">
+                    <i class="fa-solid fa-headset"></i> <span>Help & Support</span>
+                </a>
+                
+                {% if user.role == 'admin' %}
+                    <div class="menu-divider">Admin Controls</div>
+                    <a href="{{ url_for('admin_page') }}?tab=bookings" class="menu-item {% if request.path == '/admin' and (request.args.get('tab') == 'bookings' or not request.args.get('tab')) %}active{% endif %}">
+                        <i class="fa-solid fa-clipboard-list"></i> <span>Booking Logs</span>
+                    </a>
+                    <a href="{{ url_for('admin_page') }}?tab=slots" class="menu-item {% if request.path == '/admin' and request.args.get('tab') == 'slots' %}active{% endif %}">
+                        <i class="fa-solid fa-screwdriver-wrench"></i> <span>Manage Slots</span>
+                    </a>
+                    <a href="{{ url_for('admin_page') }}?tab=queries" class="menu-item {% if request.path == '/admin' and request.args.get('tab') == 'queries' %}active{% endif %}">
+                        <i class="fa-solid fa-comments"></i> <span>User Query</span>
+                    </a>
+                    <a href="{{ url_for('admin_page') }}?tab=metrics" class="menu-item {% if request.path == '/admin' and request.args.get('tab') == 'metrics' %}active{% endif %}">
+                        <i class="fa-solid fa-chart-line"></i> <span>Statistics & Report</span>
+                    </a>
+                {% endif %}
+                
+                <a href="#" class="menu-item logout-item" onclick="return showSignOutModal(event)">
+                    <i class="fa-solid fa-right-from-bracket"></i> <span>Sign Out</span>
+                </a>
+            {% else %}
+                <a href="{{ url_for('login_page') }}" class="menu-item {% if request.path == '/login' %}active{% endif %}">
+                    <i class="fa-solid fa-arrow-right-to-bracket"></i> <span>Login / Sign Up</span>
+                </a>
+            {% endif %}
+        </nav>
+        <div class="sidebar-footer">
+            <p>Tristar Badminton Academy</p>
+            <span class="version">v1.2.0</span>
+        </div>
+    </aside>
+
+    <!-- Overlay backdrop for sidebar -->
+    <div class="sidebar-overlay" id="sidebar-backdrop"></div>
+
+    <!-- Active Toast Alert System Container -->
+    <div class="toast-container" id="toast-root"></div>
+
+    <!-- UPI PAYMENT MODAL -->
+{#    <div class="modal-overlay hidden" id="modal-upi-payment" style="z-index: 10001; padding: 10px;">
+        <div class="modal-card glass-card slide-up" style="max-width: 350px; margin: auto; max-height: 95vh; overflow: hidden; display: flex; flex-direction: column;">
+            <div class="modal-header" style="padding: 12px 15px;">
+                <h3 style="font-size: 16px;"><i class="fa-solid fa-qrcode text-accent"></i> UPI Payment</h3>
+                <button class="modal-close-btn" id="btn-close-upi-payment" style="font-size: 20px;">&times;</button>
+            </div>
+            
+            <div class="modal-body" style="text-align: center; display: flex; flex-direction: column; gap: 12px; align-items: center; padding: 14px 15px; overflow-y: auto; flex: 1;">
+                <p style="font-size: 12px; color: #ffffff; line-height: 1.4; margin: 0; padding: 8px 10px; background: rgba(245, 158, 11, 0.15); border: 2px solid var(--color-blocked); border-radius: var(--radius-sm); font-weight: 700; text-align: center; font-family: 'Plus Jakarta Sans', sans-serif; box-shadow: 0 0 8px rgba(245, 158, 11, 0.2);">
+                    <i class="fa-solid fa-triangle-exclamation" style="color: var(--color-blocked); margin-right: 6px; font-size: 13px;"></i> Download the QR code and make the payment through your UPI app and then check your bookings.
+                </p>
+                
+                <div style="background: rgba(255, 255, 255, 0.04); padding: 4px; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; max-width: 155px; box-sizing: border-box; margin: 5px 0 0 0;">
+                    <img id="upi-payment-qr-img" src="" alt="UPI QR Code" style="width: 100%; height: auto; border-radius: var(--radius-sm); border: 1px solid var(--border-color); display: block;" />
+                    <span id="upi-payment-amount-label" class="text-accent" style="font-size: 16px; font-weight: 800; margin-top: 4px; font-family: 'Outfit', sans-serif;">₹0.00</span>
+                </div>
+                
+                <!-- Countdown or progress indicator -->
+                <div id="upi-download-status" style="font-size: 13px; font-weight: 700; color: var(--color-accent); min-height: 18px;"></div>
+            </div>
+
+            <div class="modal-footer" style="justify-content: center; width: 100%; padding: 12px 15px; gap: 10px;">
+                <button class="btn-modal-cancel" id="btn-cancel-upi-payment" style="flex: 1; margin: 0; padding: 8px 12px; font-size: 14px;">Close</button>
+                <button class="btn-modal-confirm" id="btn-download-upi-qr" style="flex: 1; justify-content: center; margin: 0; padding: 8px 12px; font-size: 14px;">
+                    <i class="fa-solid fa-download"></i> Download QR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAYMENT CONFIRMATION MODAL -->
+    <div class="modal-overlay hidden" id="modal-payment-confirm-prompt" style="z-index: 10005;">
+        <div class="modal-card glass-card slide-up" style="max-width: 400px; padding: 20px; text-align: center; border: 2px solid var(--border-color); box-sizing: border-box;">
+            <h3 style="margin-top: 0; font-size: 18px; color: var(--text-primary); display: flex; align-items: center; justify-content: center; gap: 8px; font-family: 'Outfit', sans-serif;">
+                <i class="fa-solid fa-circle-question text-accent"></i> Payment Confirmation
+            </h3>
+            <p style="font-size: 14px; color: var(--text-secondary); line-height: 1.5; margin: 15px 0; font-family: 'Plus Jakarta Sans', sans-serif;">
+                Did you complete the payment through your UPI app?
+            </p>
+            <div style="display: flex; gap: 12px; margin-top: 20px; width: 100%;">
+                <button id="btn-payment-confirm-no" class="btn-modal-confirm btn-danger" style="flex: 1; justify-content: center; font-family: 'Outfit', sans-serif;">
+                    <i class="fa-solid fa-xmark"></i> No
+                </button>
+                <button id="btn-payment-confirm-yes" class="btn-modal-confirm" style="flex: 1; justify-content: center; background: #10B981; color: #061912; font-family: 'Outfit', sans-serif;">
+                    <i class="fa-solid fa-check"></i> Yes
+                </button>
+            </div>
+        </div>
+    </div> #}
+
+    <!-- SIGN OUT CONFIRMATION MODAL -->
+    <div class="modal-overlay hidden" id="modal-signout-confirm" style="z-index: 10006;">
+        <div class="modal-card glass-card slide-up" style="max-width: 380px; padding: 25px; text-align: center; border: 1px solid var(--border-color); box-sizing: border-box;">
+            <h3 style="margin-top: 0; font-size: 20px; color: var(--text-primary); display: flex; align-items: center; justify-content: center; gap: 10px; font-family: 'Outfit', sans-serif;">
+                <i class="fa-solid fa-circle-question text-accent"></i> Confirm Sign Out
+            </h3>
+            <p style="font-size: 14px; color: var(--text-secondary); line-height: 1.5; margin: 15px 0 25px 0; font-family: 'Plus Jakarta Sans', sans-serif;">
+                Are you sure you want to sign out from your Tristar Badminton account?
+            </p>
+            <div style="display: flex; gap: 12px; width: 100%;">
+                <button id="btn-signout-cancel" class="btn-modal-cancel" style="flex: 1; justify-content: center; margin: 0; padding: 10px 16px; font-family: 'Outfit', sans-serif; font-weight: 700; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: transparent; color: #ffffff; cursor: pointer; transition: all 0.2s;">
+                    Cancel
+                </button>
+                <a href="{{ url_for('logout') }}" id="btn-signout-confirm" class="btn-modal-confirm" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 10px 16px; font-family: 'Outfit', sans-serif; font-weight: 700; border-radius: var(--radius-sm); border: none; background: #EF4444; color: #ffffff; text-decoration: none; cursor: pointer; transition: all 0.2s;">
+                    Sign Out
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Background In-App Alerts Banner -->
+    {% if user %}
+    <div id="live-notification-banner" class="notification-banner hidden">
+        <div class="banner-content">
+            <i class="fa-solid fa-bell-ring fa-bounce text-accent"></i>
+            <span id="banner-text">Alert details go here...</span>
+            <button id="banner-close" class="banner-close-btn">&times;</button>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Main Content Area -->
+    <main class="main-wrapper">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Premium Footer with Location and Contact -->
+    <footer class="app-footer">
+        <div class="footer-container">
+            <div class="footer-brand">
+                <h3>Tristar Badminton Academy</h3>
+                <p>Train with professionals. Premium synthetic courts, experienced trainers, and exciting weekend memberships.</p>
+            </div>
+            
+            <div class="footer-contact">
+                <h4>Contact Details</h4>
+                <p><i class="fa-solid fa-phone text-accent"></i> +91 9994093575</p>
+                <p><i class="fa-solid fa-envelope text-accent"></i> contact@tristarbadminton.com</p>
+                <p><i class="fa-solid fa-clock text-accent"></i> Open Everyday: 4 AM - 11 PM</p>
+            </div>
+
+            <div class="footer-location">
+                <h4>Location & Address</h4>
+                <p><i class="fa-solid fa-location-dot text-accent"></i> 19, 2nd Floor, 3rd Street, Chellaperumal Nagar, Sriperumbudur, Tamil Nadu 602105</p>
+                <a href="https://maps.app.goo.gl/WXbgqJstA849QabF7" target="_blank" class="gmaps-link-btn">
+                    <i class="fa-solid fa-map-location-dot"></i> View on Google Maps
+                </a>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>&copy; 2026 Tristar Badminton Academy. All rights reserved.</p>
+            <div class="footer-links" style="margin: 10px 0; display: flex; gap: 20px; justify-content: center; font-size: 14px;">
+                <a href="{{ url_for('privacy_policy_page') }}" style="color: var(--text-secondary); transition: var(--transition-fast);" onmouseover="this.style.color='var(--color-accent)'" onmouseout="this.style.color='var(--text-secondary)'">Privacy Policy</a>
+                <span class="text-muted">|</span>
+                <a href="{{ url_for('terms_page') }}" style="color: var(--text-secondary); transition: var(--transition-fast);" onmouseover="this.style.color='var(--color-accent)'" onmouseout="this.style.color='var(--text-secondary)'">Terms & Conditions</a>
+            </div>
+            <p style="font-family: 'Outfit', sans-serif;">Built by MVTechnologies with Antigravity & Gemini 3.5, Manickavinayagam⚡</p>
+        </div>
+    </footer>
+
+    <!-- Global Application Scripts -->
+    <script>
+        // Setup simple sidebar toggle functionality
+        const sidebar = document.getElementById('app-sidebar');
+        const toggleBtn = document.getElementById('sidebar-toggle');
+        const closeBtn = document.getElementById('sidebar-close');
+        const backdrop = document.getElementById('sidebar-backdrop');
+
+        function openSidebar() {
+            sidebar.classList.add('open');
+            backdrop.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeSidebar() {
+            sidebar.classList.remove('open');
+            backdrop.classList.remove('active');
+            document.body.style.overflow = '';
+        }
+
+        if (toggleBtn) toggleBtn.addEventListener('click', openSidebar);
+        if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
+        if (backdrop) backdrop.addEventListener('click', closeSidebar);
+
+        // Close sidebar drawer when a menu item is clicked
+        document.querySelectorAll('.menu-item').forEach(link => {
+            link.addEventListener('click', closeSidebar);
+        });
+
+        // Global Toast Notification Helper
+        window.showToast = function(message, type = 'success', actionCallback = null, actionText = '') {
+            const container = document.getElementById('toast-root');
+            if (!container) return;
+
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            
+            let iconClass = 'fa-check-circle';
+            if (type === 'error') iconClass = 'fa-times-circle';
+            if (type === 'warning') iconClass = 'fa-exclamation-circle';
+            if (type === 'info') iconClass = 'fa-info-circle';
+
+            let actionHtml = '';
+            if (actionCallback && actionText) {
+                actionHtml = `<button class="btn-toast-action" style="margin-top: 10px; padding: 8px 16px; font-family: 'Outfit', sans-serif; font-weight: 700; background: var(--color-accent); color: #061912; border: none; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; font-size: 13px;"><i class="fa-solid fa-file-arrow-down"></i> ${actionText}</button>`;
+            }
+
+            toast.innerHTML = `
+                <i class="fa-solid ${iconClass} toast-icon"></i>
+                <span class="toast-msg">${message}</span>
+                ${actionHtml}
+            `;
+
+            container.appendChild(toast);
+
+            if (actionCallback && actionText) {
+                const actBtn = toast.querySelector('.btn-toast-action');
+                if (actBtn) {
+                    actBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        actionCallback();
+                    });
+                }
+            }
+
+            // Animate In and then fade out
+            setTimeout(() => {
+                toast.classList.add('show');
+            }, 100);
+
+            const displayDuration = actionCallback ? 5000 : 2500;
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, displayDuration);
+        };
+
+        // Global Canvas Agreement Downloader
+        window.downloadAgreementImage = function(details) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1200;
+            canvas.height = 850;
+            const ctx = canvas.getContext('2d');
+            
+            // Background Gradient
+            const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            grad.addColorStop(0, '#0a1128');
+            grad.addColorStop(0.5, '#102a43');
+            grad.addColorStop(1, '#072236');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Inner Glassmorphism Panel
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(40, 40, canvas.width - 80, canvas.height - 80, 20);
+            } else {
+                ctx.rect(40, 40, canvas.width - 80, canvas.height - 80);
+            }
+            ctx.fill();
+            
+            // Emerald Border
+            ctx.strokeStyle = '#10B981';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(45, 45, canvas.width - 90, canvas.height - 90, 18);
+            } else {
+                ctx.rect(45, 45, canvas.width - 90, canvas.height - 90);
+            }
+            ctx.stroke();
+            
+            // Gold Border
+            ctx.strokeStyle = '#FBBF24';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(55, 55, canvas.width - 110, canvas.height - 110, 15);
+            } else {
+                ctx.rect(55, 55, canvas.width - 110, canvas.height - 110);
+            }
+            ctx.stroke();
+            
+            // Shield Decoration
+            ctx.shadowColor = 'rgba(16, 185, 129, 0.4)';
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = '#10B981';
+            ctx.beginPath();
+            ctx.moveTo(600, 90);
+            ctx.lineTo(630, 120);
+            ctx.lineTo(600, 150);
+            ctx.lineTo(570, 120);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Gold Star Inside Shield
+            ctx.fillStyle = '#FBBF24';
+            ctx.beginPath();
+            ctx.moveTo(600, 105);
+            ctx.lineTo(610, 120);
+            ctx.lineTo(600, 135);
+            ctx.lineTo(590, 120);
+            ctx.closePath();
+            ctx.fill();
+            
+            ctx.shadowBlur = 0;
+            
+            // Header Text
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '800 32px "Outfit", sans-serif';
+            ctx.fillText('TRISTAR BADMINTON ACADEMY', 600, 205);
+            
+            ctx.fillStyle = '#10B981';
+            ctx.font = '600 16px "Outfit", sans-serif';
+            ctx.fillText('OFFICIAL MEMBERSHIP SUBSCRIPTION AGREEMENT', 600, 235);
+            
+            // Divider line
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(200, 260);
+            ctx.lineTo(1000, 260);
+            ctx.stroke();
+            
+            // Description
+            ctx.fillStyle = '#E2E8F0';
+            ctx.font = 'italic 15px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('This agreement certifies that the slot reservation is locked and confirmed for the period listed below.', 600, 295);
+            
+            // Detail drawer helper
+            function drawDetailItem(x, y, label, value, valColor = '#FFFFFF') {
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#94A3B8';
+                ctx.font = '600 13px "Outfit", sans-serif';
+                ctx.fillText(label.toUpperCase(), x, y);
+                
+                ctx.fillStyle = valColor;
+                ctx.font = 'bold 18px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(value, x, y + 25);
+            }
+            
+            // Left Column (Member Info)
+            let currentY = 360;
+            const startXLeft = 130;
+            drawDetailItem(startXLeft, currentY, 'Member Name', details.name || 'Anonymous User');
+            currentY += 65;
+            drawDetailItem(startXLeft, currentY, 'Registered Email', details.email || '—');
+            currentY += 65;
+            drawDetailItem(startXLeft, currentY, 'Mobile Number', details.mobile || '—');
+            currentY += 65;
+            drawDetailItem(startXLeft, currentY, 'Agreement ID', `TBA-MEM-${details.membership_id.toString().padStart(5, '0')}`, '#FBBF24');
+            
+            // Right Column (Subscription Info)
+            currentY = 360;
+            const startXRight = 630;
+            drawDetailItem(startXRight, currentY, 'Reserved Court Name', details.court_name);
+            currentY += 65;
+            drawDetailItem(startXRight, currentY, 'Daily Time Slot', details.time_range);
+            currentY += 65;
+            drawDetailItem(startXRight, currentY, 'Validity Period', `${details.start_date} to ${details.end_date}`, '#10B981');
+            currentY += 65;
+            drawDetailItem(startXRight, currentY, 'Duration & Amount Paid', `${details.duration} Plan  |  ₹${parseFloat(details.amount).toLocaleString('en-IN')}.00 (FULLY PAID)`, '#34D399');
+            
+            // Divider
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.beginPath();
+            ctx.moveTo(130, 640);
+            ctx.lineTo(1070, 640);
+            ctx.stroke();
+            
+            // Circular Seal
+            ctx.shadowColor = 'rgba(251, 191, 36, 0.3)';
+            ctx.shadowBlur = 10;
+            ctx.strokeStyle = '#FBBF24';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(220, 725, 45, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            ctx.fillStyle = '#FBBF24';
+            ctx.font = 'bold 10px "Outfit", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('TRISTAR', 220, 715);
+            ctx.font = '800 11px "Outfit", sans-serif';
+            ctx.fillText('APPROVED', 220, 730);
+            ctx.font = 'bold 9px "Outfit", sans-serif';
+            ctx.fillText('SEAL', 220, 743);
+            ctx.shadowBlur = 0;
+            
+            // Signatures
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#E2E8F0';
+            ctx.font = 'italic 16px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Tristar Academy Executive Board', 1070, 715);
+            
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(850, 730);
+            ctx.lineTo(1070, 730);
+            ctx.stroke();
+            
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = '600 11px "Outfit", sans-serif';
+            ctx.fillText('AUTHORIZED SIGNATURE', 1070, 750);
+            
+            // Date of Issue
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#64748B';
+            ctx.font = '600 11px "Outfit", sans-serif';
+            const issueDate = details.created_at ? new Date(details.created_at.replace ? details.created_at.replace(' ', 'T') : details.created_at).toLocaleDateString('en-IN', {year:'numeric', month:'long', day:'numeric'}) : new Date().toLocaleDateString('en-IN', {year:'numeric', month:'long', day:'numeric'});
+            ctx.fillText(`AGREEMENT ISSUED ON: ${issueDate}`, 600, 790);
+            
+            // Mobile browser download compatibility bridge
+            const dataUrl = canvas.toDataURL('image/png');
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            
+            if (isMobile) {
+                // Create custom preview modal overlay dynamically
+                const overlay = document.createElement('div');
+                overlay.style.position = 'fixed';
+                overlay.style.top = '0';
+                overlay.style.left = '0';
+                overlay.style.width = '100vw';
+                overlay.style.height = '100vh';
+                overlay.style.backgroundColor = 'rgba(11, 15, 25, 0.95)';
+                overlay.style.backdropFilter = 'blur(10px)';
+                overlay.style.webkitBackdropFilter = 'blur(10px)';
+                overlay.style.zIndex = '999999';
+                overlay.style.display = 'flex';
+                overlay.style.flexDirection = 'column';
+                overlay.style.alignItems = 'center';
+                overlay.style.justifyContent = 'center';
+                overlay.style.padding = '20px';
+                overlay.style.boxSizing = 'border-box';
+                
+                overlay.innerHTML = `
+                    <div style="width:100%; max-width:440px; background:rgba(30, 41, 59, 0.7); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:15px; color:#fff; font-family:'Outfit', sans-serif; box-shadow:0 30px 60px rgba(0,0,0,0.6); box-sizing:border-box; animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1); text-align: center;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
+                            <span style="font-weight:700; font-size:16px; color:#10B981; display:flex; align-items:center; gap:8px;"><i class="fa-solid fa-file-invoice"></i> Agreement Ready</span>
+                            <button class="close-overlay-btn" style="background:none; border:none; color:#94A3B8; font-size:26px; cursor:pointer; line-height:1; padding:0 5px;">&times;</button>
+                        </div>
+                        <p style="font-size:13px; color:#94A3B8; margin:0; line-height:1.5; text-align:center;">Press and hold (long-press) the image below to save it directly to your Photos or Gallery, or tap the button below.</p>
+                        <img src="${dataUrl}" alt="Membership Agreement" style="width:100%; max-height: 50vh; object-fit: contain; border-radius:8px; border:1px solid rgba(255,255,255,0.12); box-shadow:0 15px 30px rgba(0,0,0,0.5); -webkit-touch-callout:default; pointer-events:auto;" />
+                        <div style="display:flex; gap:10px; width:100%;">
+                            <button class="download-now-btn" style="flex:1; padding:12px 20px; font-family:'Outfit', sans-serif; font-weight:700; border-radius:8px; background:#10B981; color:#061912; border:none; cursor:pointer; font-size:14px; transition:0.2s; display:flex; align-items:center; justify-content:center; gap:6px;"><i class="fa-solid fa-file-arrow-down"></i> Download Now</button>
+                            <button class="close-overlay-btn-bottom" style="flex:1; padding:12px 20px; font-family:'Outfit', sans-serif; font-weight:700; border-radius:8px; background:rgba(255, 255, 255, 0.1); color:#fff; border:1px solid rgba(255,255,255,0.1); cursor:pointer; font-size:14px; transition:0.2s;">Close Preview</button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(overlay);
+                
+                // Add event listeners to close the overlay preview
+                const closeBtn = overlay.querySelector('.close-overlay-btn');
+                const closeBtnBottom = overlay.querySelector('.close-overlay-btn-bottom');
+                const downloadBtn = overlay.querySelector('.download-now-btn');
+                
+                const removeOverlay = () => {
+                    overlay.remove();
+                };
+                
+                closeBtn.addEventListener('click', removeOverlay);
+                closeBtnBottom.addEventListener('click', removeOverlay);
+                downloadBtn.addEventListener('click', () => {
+                    const filename = `Tristar_Membership_Agreement_${details.membership_id}.png`;
+                    if (window.fetch) {
+                        fetch(dataUrl)
+                            .then(res => res.blob())
+                            .then(blob => {
+                                const blobUrl = URL.createObjectURL(blob);
+                                const link = document.createElement('a');
+                                link.download = filename;
+                                link.href = blobUrl;
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                                setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+                            })
+                            .catch(err => {
+                                console.error("Blob download failed, falling back to dataUrl:", err);
+                                const link = document.createElement('a');
+                                link.download = filename;
+                                link.href = dataUrl;
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                            });
+                    } else {
+                        const link = document.createElement('a');
+                        link.download = filename;
+                        link.href = dataUrl;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    }
+                });
+            } else {
+                // Desktop browser: standard programmatic download anchor
+                const link = document.createElement('a');
+                link.download = `Tristar_Membership_Agreement_${details.membership_id}.png`;
+                link.href = dataUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        };
+
+        // Slot Booking Receipt Downloader
+        window.downloadReceiptImage = function(details) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 800;
+            canvas.height = 1000;
+            const ctx = canvas.getContext('2d');
+            
+            // Background Gradient (elegant dark slate/teal matching Tristar brand)
+            const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            grad.addColorStop(0, '#040d0a');
+            grad.addColorStop(0.5, '#0a2219');
+            grad.addColorStop(1, '#05110c');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Outer Border
+            ctx.strokeStyle = '#10B981'; // Emerald Green
+            ctx.lineWidth = 6;
+            ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+            
+            // Inner Accent Border
+            ctx.strokeStyle = '#FBBF24'; // Gold
+            ctx.lineWidth = 2;
+            ctx.strokeRect(32, 32, canvas.width - 64, canvas.height - 64);
+            
+            // Header Logo / Shield
+            ctx.fillStyle = '#10B981';
+            ctx.beginPath();
+            ctx.moveTo(400, 70);
+            ctx.lineTo(430, 95);
+            ctx.lineTo(400, 120);
+            ctx.lineTo(370, 95);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Inner gold shield star
+            ctx.fillStyle = '#FBBF24';
+            ctx.beginPath();
+            ctx.moveTo(400, 83);
+            ctx.lineTo(408, 95);
+            ctx.lineTo(400, 107);
+            ctx.lineTo(392, 95);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Title Text
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '800 28px "Outfit", sans-serif';
+            ctx.fillText('TRISTAR BADMINTON ACADEMY', 400, 170);
+            
+            ctx.fillStyle = '#10B981';
+            ctx.font = '700 16px "Outfit", sans-serif';
+            ctx.fillText('OFFICIAL SLOT BOOKING RECEIPT', 400, 200);
+            
+            // Horizontal Separator
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(80, 230);
+            ctx.lineTo(720, 230);
+            ctx.stroke();
+            
+            // Subtitle
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = 'italic 14px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('This receipt serves as a proof of slot reservation at our academy.', 400, 260);
+            
+            // Drawing details helper
+            function drawField(x, y, label, value, valueColor = '#FFFFFF') {
+                ctx.textAlign = 'left';
+                ctx.fillStyle = '#94A3B8';
+                ctx.font = '600 12px "Outfit", sans-serif';
+                ctx.fillText(label.toUpperCase(), x, y);
+                
+                ctx.fillStyle = valueColor;
+                ctx.font = '700 16px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(value, x, y + 22);
+            }
+            
+            // Column 1 (Left side details)
+            let leftY = 320;
+            const leftX = 100;
+            drawField(leftX, leftY, 'Customer Name', details.name || 'Anonymous Player');
+            leftY += 70;
+            drawField(leftX, leftY, 'Email Address', details.email || '—');
+            leftY += 70;
+            drawField(leftX, leftY, 'Mobile Number', details.mobile || '—');
+            leftY += 70;
+            drawField(leftX, leftY, 'Receipt / Booking ID', `TBA-SLOT-${String(details.booking_id).padStart(5, '0')}`, '#FBBF24');
+            
+            // Column 2 (Right side details)
+            let rightY = 320;
+            const rightX = 460;
+            drawField(rightX, rightY, 'Reserved Court', details.court_name || 'Tristar Arena');
+            rightY += 70;
+            drawField(rightX, rightY, 'Booking Date', details.date || '—');
+            rightY += 70;
+            drawField(rightX, rightY, 'Time Slot', details.time_range || '—');
+            rightY += 70;
+            
+            const playersCount = details.num_members || details.members || 1;
+            const amountVal = parseFloat(details.amount || details.price || 0);
+            const paymentMethodLabel = (details.payment_method === 'offline' || details.payment_method === 'Offline') ? 'Pay After Play (Offline)' : 'Online (UPI) (PAID)';
+            const paymentColor = (details.payment_method === 'offline' || details.payment_method === 'Offline') ? '#FBBF24' : '#10B981';
+            
+            drawField(rightX, rightY, 'Players & Amount', `${playersCount} Players  |  ₹${amountVal.toFixed(2)}`, '#34D399');
+            
+            // Extra details (payment status)
+            let bottomY = 620;
+            drawField(leftX, bottomY, 'Payment Method', paymentMethodLabel, paymentColor);
+            
+            // Divider
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(80, 710);
+            ctx.lineTo(720, 710);
+            ctx.stroke();
+            
+            // Circular Gold Seal
+            ctx.strokeStyle = '#FBBF24';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(160, 800, 40, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            ctx.fillStyle = '#FBBF24';
+            ctx.font = 'bold 9px "Outfit", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('TRISTAR', 160, 792);
+            ctx.font = '800 10px "Outfit", sans-serif';
+            ctx.fillText('VERIFIED', 160, 804);
+            ctx.font = 'bold 8px "Outfit", sans-serif';
+            ctx.fillText('RECEIPT', 160, 815);
+            
+            // Timestamps
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#E2E8F0';
+            ctx.font = 'italic 14px "Plus Jakarta Sans", sans-serif';
+            ctx.fillText('Tristar Badminton Academy', 700, 785);
+            
+            // Underline signature
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(500, 805);
+            ctx.lineTo(700, 805);
+            ctx.stroke();
+            
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = '600 10px "Outfit", sans-serif';
+            ctx.fillText('AUTHORIZED SYSTEM RECEIPT', 700, 822);
+            
+            // Generated and Booking Time
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#64748B';
+            ctx.font = '600 11px "Outfit", sans-serif';
+            
+            // Parse booking created_at time
+            let bookingTimeStr = '—';
+            if (details.created_at) {
+                try {
+                    bookingTimeStr = new Date(details.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+                } catch (e) {
+                    bookingTimeStr = details.created_at;
+                }
+            }
+            const genTimeStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+            
+            ctx.fillText(`BOOKING TIME: ${bookingTimeStr}   |   RECEIPT GENERATED: ${genTimeStr}`, 400, 890);
+            
+            ctx.fillStyle = '#10B981';
+            ctx.font = '700 13px "Outfit", sans-serif';
+            ctx.fillText('THANK YOU FOR PLAYING AT TRISTAR BADMINTON ACADEMY!', 400, 930);
+            
+            // Mobile browser download compatibility
+            const dataUrl = canvas.toDataURL('image/png');
+            const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+            
+            if (isMobile) {
+                // Create custom preview modal overlay dynamically
+                const overlay = document.createElement('div');
+                overlay.style.position = 'fixed';
+                overlay.style.top = '0';
+                overlay.style.left = '0';
+                overlay.style.width = '100vw';
+                overlay.style.height = '100vh';
+                overlay.style.backgroundColor = 'rgba(11, 15, 25, 0.95)';
+                overlay.style.backdropFilter = 'blur(10px)';
+                overlay.style.webkitBackdropFilter = 'blur(10px)';
+                overlay.style.zIndex = '999999';
+                overlay.style.display = 'flex';
+                overlay.style.flexDirection = 'column';
+                overlay.style.alignItems = 'center';
+                overlay.style.justifyContent = 'center';
+                overlay.style.padding = '20px';
+                overlay.style.boxSizing = 'border-box';
+                
+                overlay.innerHTML = `
+                    <div style="width:100%; max-width:440px; background:rgba(30, 41, 59, 0.7); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:15px; color:#fff; font-family:'Outfit', sans-serif; box-shadow:0 30px 60px rgba(0,0,0,0.6); box-sizing:border-box; animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1); text-align: center;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:10px;">
+                            <span style="font-weight:700; font-size:16px; color:#10B981; display:flex; align-items:center; gap:8px;"><i class="fa-solid fa-file-invoice"></i> Receipt Ready</span>
+                            <button class="close-overlay-btn" style="background:none; border:none; color:#94A3B8; font-size:26px; cursor:pointer; line-height:1; padding:0 5px;">&times;</button>
+                        </div>
+                        <p style="font-size:13px; color:#94A3B8; margin:0; line-height:1.5; text-align:center;">Press and hold (long-press) the image below to save it directly to your Photos or Gallery, or tap the button below.</p>
+                        <img src="${dataUrl}" alt="Booking Receipt" style="width:100%; max-height: 50vh; object-fit: contain; border-radius:8px; border:1px solid rgba(255,255,255,0.12); box-shadow:0 15px 30px rgba(0,0,0,0.5); -webkit-touch-callout:default; pointer-events:auto;" />
+                        <div style="display:flex; gap:10px; width:100%;">
+                            <button class="download-now-btn" style="flex:1; padding:12px 20px; font-family:'Outfit', sans-serif; font-weight:700; border-radius:8px; background:#10B981; color:#061912; border:none; cursor:pointer; font-size:14px; transition:0.2s; display:flex; align-items:center; justify-content:center; gap:6px;"><i class="fa-solid fa-file-arrow-down"></i> Download Now</button>
+                            <button class="close-overlay-btn-bottom" style="flex:1; padding:12px 20px; font-family:'Outfit', sans-serif; font-weight:700; border-radius:8px; background:rgba(255, 255, 255, 0.1); color:#fff; border:1px solid rgba(255,255,255,0.1); cursor:pointer; font-size:14px; transition:0.2s;">Close Preview</button>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.appendChild(overlay);
+                
+                // Add event listeners to close the overlay preview
+                const closeBtn = overlay.querySelector('.close-overlay-btn');
+                const closeBtnBottom = overlay.querySelector('.close-overlay-btn-bottom');
+                const downloadBtn = overlay.querySelector('.download-now-btn');
+                
+                const removeOverlay = () => {
+                    overlay.remove();
+                };
+                
+                closeBtn.addEventListener('click', removeOverlay);
+                closeBtnBottom.addEventListener('click', removeOverlay);
+                downloadBtn.addEventListener('click', () => {
+                    const filename = `Tristar_Booking_Receipt_${details.booking_id}.png`;
+                    if (window.fetch) {
+                        fetch(dataUrl)
+                            .then(res => res.blob())
+                            .then(blob => {
+                                const blobUrl = URL.createObjectURL(blob);
+                                const link = document.createElement('a');
+                                link.download = filename;
+                                link.href = blobUrl;
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                                setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+                            })
+                            .catch(err => {
+                                console.error("Blob download failed, falling back to dataUrl:", err);
+                                const link = document.createElement('a');
+                                link.download = filename;
+                                link.href = dataUrl;
+                                document.body.appendChild(link);
+                                link.click();
+                                document.body.removeChild(link);
+                            });
+                    } else {
+                        const link = document.createElement('a');
+                        link.download = filename;
+                        link.href = dataUrl;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    }
+                });
+            } else {
+                // Desktop browser: standard programmatic download anchor
+                const link = document.createElement('a');
+                link.download = `Tristar_Booking_Receipt_${details.booking_id}.png`;
+                link.href = dataUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        };
+
+        // Slot Expiration Utility: Check if current local time (converted to UTC equivalent in IST) is past the slot end time
+        window.isSlotHourPassed = function(dateStr, timeRangeStr) {
+            try {
+                let targetDateStr = dateStr;
+                if (dateStr.includes(" to ")) {
+                    targetDateStr = dateStr.split(" to ")[1];
+                }
+                
+                let endTimeStr = "23:59";
+                if (timeRangeStr && timeRangeStr.includes(" - ")) {
+                    const parts = timeRangeStr.split(" - ");
+                    endTimeStr = parts[1].trim();
+                }
+                
+                let hours = 0;
+                let minutes = 0;
+                if (endTimeStr.toUpperCase().includes("AM") || endTimeStr.toUpperCase().includes("PM")) {
+                    const match = endTimeStr.match(/(\d+):(\d+)\s*(AM|PM)/i);
+                    if (match) {
+                        hours = parseInt(match[1], 10);
+                        minutes = parseInt(match[2], 10);
+                        const ampm = match[3].toUpperCase();
+                        if (ampm === "PM" && hours < 12) hours += 12;
+                        if (ampm === "AM" && hours === 12) hours = 0;
+                    }
+                } else {
+                    const parts = endTimeStr.split(":");
+                    if (parts.length >= 2) {
+                        hours = parseInt(parts[0], 10);
+                        minutes = parseInt(parts[1], 10);
+                    }
+                }
+                
+                const dateParts = targetDateStr.split("-");
+                const year = parseInt(dateParts[0], 10);
+                const month = parseInt(dateParts[1], 10) - 1;
+                const day = parseInt(dateParts[2], 10);
+                
+                // Indian Standard Time is UTC + 5:30. Convert to equivalent UTC time of expiration
+                const utcYear = year;
+                const utcMonth = month;
+                const utcDay = day;
+                const utcHours = hours - 5;
+                const utcMinutes = minutes - 30;
+                
+                const slotEndDateVal = Date.UTC(utcYear, utcMonth, utcDay, utcHours, utcMinutes);
+                const currentUtcTimeVal = Date.now();
+                
+                return currentUtcTimeVal > slotEndDateVal;
+            } catch (e) {
+                console.error("Error checking isSlotHourPassed:", e);
+                return false;
+            }
+        };
+
+        function handleBeforeUnload(e) {
+            e.preventDefault();
+            e.returnValue = 'You have a pending payment. Are you sure you want to leave?';
+            return e.returnValue;
+        }
+
+        window.showUPIPaymentModal = function(amount, redirectUrl, bookingId, restoredState = null, restoredSecondsLeft = null, successMessage = null, agreementDetails = null) {
+            const modal = document.getElementById('modal-upi-payment');
+            const qrImg = document.getElementById('upi-payment-qr-img');
+            const amountLabel = document.getElementById('upi-payment-amount-label');
+            const statusLabel = document.getElementById('upi-download-status');
+            const downloadBtn = document.getElementById('btn-download-upi-qr');
+            const closeBtn = document.getElementById('btn-cancel-upi-payment');
+            const closeIconBtn = document.getElementById('btn-close-upi-payment');
+
+            if (!modal || !qrImg || !amountLabel) return;
+
+            // Prevent double-initialization of the payment modal
+            if (modal && !modal.classList.contains('hidden') && !restoredState) return;
+            if (modal && !modal.classList.contains('hidden') && restoredState && window.paymentModalInitialized) return;
+            window.paymentModalInitialized = true;
+
+            // Enable navigation prevention
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+            window.addEventListener('beforeunload', handleBeforeUnload);
+
+            const saveState = (state, seconds) => {
+                sessionStorage.setItem('active_payment_modal', JSON.stringify({
+                    amount: amount,
+                    redirectUrl: redirectUrl,
+                    bookingId: bookingId,
+                    state: state,
+                    secondsLeft: seconds,
+                    successMessage: successMessage,
+                    agreementDetails: agreementDetails
+                }));
+            };
+
+            const clearState = () => {
+                sessionStorage.removeItem('active_payment_modal');
+                window.removeEventListener('beforeunload', handleBeforeUnload);
+            };
+
+            const cancelBooking = () => {
+                if (!bookingId) return Promise.resolve();
+                return fetch('/api/cancel', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ booking_id: bookingId })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (!data.success) {
+                        console.error("Cancellation failed:", data.message);
+                    }
+                })
+                .catch(err => console.error("Error cancelling:", err));
+            };
+
+            const showConfirmPrompt = () => {
+                saveState('prompting', 0);
+                const promptOverlay = document.getElementById('modal-payment-confirm-prompt');
+                const yesBtn = document.getElementById('btn-payment-confirm-yes');
+                const noBtn = document.getElementById('btn-payment-confirm-no');
+                
+                if (!promptOverlay || !yesBtn || !noBtn) return;
+                
+                promptOverlay.classList.remove('hidden');
+                
+                yesBtn.onclick = () => {
+                    yesBtn.disabled = true;
+                    const originalHtml = yesBtn.innerHTML;
+                    yesBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Confirming...';
+                    
+                    fetch('/api/book/confirm-payment', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ booking_id: bookingId })
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        yesBtn.disabled = false;
+                        yesBtn.innerHTML = originalHtml;
+                        if (data.success) {
+                            clearState();
+                            // Set success flags only at the moment of redirect to avoid pre-redirect refresh cleanup
+                            sessionStorage.setItem('booking_success_msg', successMessage || 'Booking confirmed!');
+                             if (agreementDetails) {
+                                 const isMembership = bookingId >= 1000000;
+                                 if (isMembership) {
+                                     sessionStorage.setItem('pending_membership_agreement', typeof agreementDetails === 'string' ? agreementDetails : JSON.stringify(agreementDetails));
+                                 } else {
+                                     sessionStorage.setItem('pending_slot_receipt', typeof agreementDetails === 'string' ? agreementDetails : JSON.stringify(agreementDetails));
+                                 }
+                             }
+                            promptOverlay.classList.add('hidden');
+                            modal.classList.add('hidden');
+                            window.location.href = redirectUrl;
+                        } else {
+                            window.showToast(data.message || "Failed to confirm payment.", 'error');
+                        }
+                    })
+                    .catch(err => {
+                        yesBtn.disabled = false;
+                        yesBtn.innerHTML = originalHtml;
+                        console.error("Error confirming payment:", err);
+                        window.showToast("Failed to confirm payment due to network timeout.", 'error');
+                    });
+                };
+                
+                noBtn.onclick = () => {
+                    clearState();
+                    promptOverlay.classList.add('hidden');
+                    modal.classList.add('hidden');
+                    
+                    // Cancel booking, clear sessionStorage and show error toast
+                    cancelBooking().then(() => {
+                        sessionStorage.removeItem('booking_success_msg');
+                        sessionStorage.removeItem('pending_membership_agreement');
+                        
+                        const isMembership = bookingId >= 1000000;
+                        const msg = isMembership ? "Payment failed. Membership was not booked." : "Payment failed. Slot was not booked.";
+                        window.showToast(msg, 'error');
+                        
+                        if (typeof loadLiveSlots === 'function') {
+                            loadLiveSlots();
+                        }
+                    });
+                };
+            };
+
+            // Determine matching QR image
+            const allowedAmounts = [50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 750, 1200];
+            let matchedAmount = 300; // default fallback
+            const amtInt = Math.round(amount);
+            if (allowedAmounts.includes(amtInt)) {
+                matchedAmount = amtInt;
+            } else {
+                let closest = allowedAmounts[0];
+                let minDiff = Math.abs(amtInt - closest);
+                for (let i = 1; i < allowedAmounts.length; i++) {
+                    let diff = Math.abs(amtInt - allowedAmounts[i]);
+                    if (diff < minDiff) {
+                        minDiff = diff;
+                        closest = allowedAmounts[i];
+                    }
+                }
+                matchedAmount = closest;
+            }
+
+            const qrImageUrl = `/static/upi_qr/labeled-upipe-${matchedAmount}rps.png`;
+            qrImg.src = qrImageUrl;
+            amountLabel.innerText = `₹${parseFloat(amount).toLocaleString('en-IN')}.00`;
+            statusLabel.innerText = "";
+            
+            // Reset buttons state
+            downloadBtn.disabled = false;
+            downloadBtn.style.opacity = "1";
+            closeBtn.disabled = false;
+            closeBtn.style.opacity = "1";
+            if (closeIconBtn) closeIconBtn.style.display = 'block';
+
+            // Show Modal
+            modal.classList.remove('hidden');
+
+            let countdownInterval = null;
+
+            const startCountdown = (startSecs) => {
+                // Disable download button and close buttons
+                downloadBtn.disabled = true;
+                downloadBtn.style.opacity = "0.6";
+                closeBtn.disabled = true;
+                closeBtn.style.opacity = "0.6";
+                if (closeIconBtn) closeIconBtn.style.display = 'none';
+
+                let secondsLeft = startSecs;
+                statusLabel.innerText = `Verifying payment in ${secondsLeft}s...`;
+                saveState('downloaded', secondsLeft);
+                
+                countdownInterval = setInterval(() => {
+                    secondsLeft--;
+                    if (secondsLeft > 0) {
+                        statusLabel.innerText = `Verifying payment in ${secondsLeft}s...`;
+                        saveState('downloaded', secondsLeft);
+                    } else {
+                        clearInterval(countdownInterval);
+                        statusLabel.innerText = "Verifying...";
+                        
+                        showConfirmPrompt();
+                    }
+                }, 1000);
+            };
+
+            // Setup download click handler
+            const handleDownload = () => {
+                const filename = `Tristar_Payment_QR_${matchedAmount}.png`;
+                
+                // Use fetch to download as blob, ensuring modern mobile browsers trigger direct downloads
+                fetch(qrImageUrl)
+                    .then(response => response.blob())
+                    .then(blob => {
+                        const blobUrl = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.href = blobUrl;
+                        link.download = filename;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                        // Revoke the object URL after a short delay to allow the download to start
+                        setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
+                    })
+                    .catch(err => {
+                        // Fallback: standard anchor download/redirect
+                        const link = document.createElement('a');
+                        link.download = filename;
+                        link.href = qrImageUrl;
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                    });
+
+                startCountdown(10);
+            };
+
+            // Handle recovery restoration states
+            if (restoredState === 'opened') {
+                saveState('opened', 10);
+            } else if (restoredState === 'downloaded') {
+                const secs = restoredSecondsLeft !== null ? restoredSecondsLeft : 10;
+                startCountdown(secs);
+            } else if (restoredState === 'prompting') {
+                showConfirmPrompt();
+            } else {
+                saveState('opened', 10);
+            }
+
+            // Set up button listeners
+            downloadBtn.onclick = handleDownload;
+
+            const handleClose = () => {
+                if (countdownInterval) {
+                    clearInterval(countdownInterval);
+                }
+                clearState();
+                modal.classList.add('hidden');
+                
+                cancelBooking().then(() => {
+                    sessionStorage.removeItem('booking_success_msg');
+                    sessionStorage.removeItem('pending_membership_agreement');
+                    
+                    const isMembership = bookingId >= 1000000;
+                    const msg = isMembership ? "Membership not booked." : "Slot not booked.";
+                    window.showToast(msg, 'warning');
+                    
+                    if (typeof loadLiveSlots === 'function') {
+                        loadLiveSlots();
+                    }
+                });
+            };
+
+            closeBtn.onclick = handleClose;
+            if (closeIconBtn) {
+                closeIconBtn.onclick = handleClose;
+            }
+        };
+
+        // Check for pending success messages (e.g. after returning back from payment gateway)
+         function checkPendingBookingMessage() {
+             const pendingMsg = sessionStorage.getItem('booking_success_msg');
+             if (pendingMsg) {
+                 const agreementDetailsStr = sessionStorage.getItem('pending_membership_agreement');
+                 const slotReceiptDetailsStr = sessionStorage.getItem('pending_slot_receipt');
+                 
+                 if (agreementDetailsStr) {
+                     try {
+                         const details = JSON.parse(agreementDetailsStr);
+                         window.showToast(pendingMsg, 'success', () => {
+                             window.downloadAgreementImage(details);
+                         }, 'Download Agreement');
+                     } catch (e) {
+                         window.showToast(pendingMsg, 'success');
+                     }
+                     sessionStorage.removeItem('pending_membership_agreement');
+                 } else if (slotReceiptDetailsStr) {
+                     try {
+                         const details = JSON.parse(slotReceiptDetailsStr);
+                         const isExpired = window.isSlotHourPassed ? window.isSlotHourPassed(details.date, details.time_range) : false;
+                         
+                         if (!isExpired) {
+                             window.showToast(pendingMsg, 'success', () => {
+                                 window.downloadReceiptImage(details);
+                             }, 'Download Receipt');
+                         } else {
+                             window.showToast(pendingMsg, 'success');
+                         }
+                     } catch (e) {
+                         console.error("Error displaying slot toast receipt:", e);
+                         window.showToast(pendingMsg, 'success');
+                     }
+                     sessionStorage.removeItem('pending_slot_receipt');
+                 } else {
+                     window.showToast(pendingMsg, 'success');
+                 }
+                 sessionStorage.removeItem('booking_success_msg');
+             }
+         }
+
+        function restoreActivePaymentModal() {
+            const savedDataStr = sessionStorage.getItem('active_payment_modal');
+            if (savedDataStr) {
+                try {
+                    const data = JSON.parse(savedDataStr);
+                    if (data && data.amount) {
+                        window.showUPIPaymentModal(data.amount, data.redirectUrl, data.bookingId, data.state, data.secondsLeft, data.successMessage, data.agreementDetails);
+                    }
+                } catch (e) {
+                    console.error("Error restoring payment modal:", e);
+                }
+            }
+        }
+
+        function checkPendingToast() {
+            const pendingToast = sessionStorage.getItem('pending_toast');
+            if (pendingToast) {
+                try {
+                    const toastData = JSON.parse(pendingToast);
+                    if (toastData && toastData.message) {
+                        window.showToast(toastData.message, toastData.type || 'success');
+                    }
+                } catch (e) {
+                    console.error("Error parsing pending toast:", e);
+                }
+                sessionStorage.removeItem('pending_toast');
+            }
+        }
+
+        function checkAndRenderAllPendingNotifications() {
+            checkPendingBookingMessage();
+            restoreActivePaymentModal();
+            checkPendingToast();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAndRenderAllPendingNotifications();
+        });
+
+        window.addEventListener('pageshow', (event) => {
+            checkAndRenderAllPendingNotifications();
+            
+            // On mobile iOS/Android, force reload slots when page is restored from cache (bfcache)
+            const isBackNavigation = event.persisted || 
+                                     (window.performance && window.performance.navigation && window.performance.navigation.type === 2) ||
+                                     (window.performance && typeof window.performance.getEntriesByType === 'function' && 
+                                      window.performance.getEntriesByType("navigation")[0] && 
+                                      window.performance.getEntriesByType("navigation")[0].type === "back_forward");
+                                      
+            if (isBackNavigation) {
+                if (typeof loadLiveSlots === 'function') {
+                    loadLiveSlots();
+                }
+            }
+        });
+
+        // Pre-30 minutes notifications polling (Runs client-side every 20 seconds if logged in)
+        {% if user %}
+        function pollNotifications() {
+            fetch('/api/notifications')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success && data.alerts && data.alerts.length > 0) {
+                        const banner = document.getElementById('live-notification-banner');
+                        const bannerText = document.getElementById('banner-text');
+                        if (banner && bannerText) {
+                            // Show first alert in the banner
+                            bannerText.innerText = data.alerts[0].message;
+                            banner.classList.remove('hidden');
+                        }
+                    }
+                })
+                .catch(err => console.error("Error polling alerts:", err));
+        }
+
+        // Run immediately, then repeat every 25 seconds
+        pollNotifications();
+        setInterval(pollNotifications, 25000);
+
+        const bannerClose = document.getElementById('banner-close');
+        if (bannerClose) {
+            bannerClose.addEventListener('click', () => {
+                document.getElementById('live-notification-banner').classList.add('hidden');
+            });
+        }
+        {% endif %}
+
+        // Sign Out Confirmation Modal Toggle
+        window.showSignOutModal = function(e) {
+            if (e) {
+                e.preventDefault();
+            }
+            const modal = document.getElementById('modal-signout-confirm');
+            if (modal) {
+                modal.classList.remove('hidden');
+            }
+            return false;
+        };
+
+        window.closeSignOutModal = function() {
+            const modal = document.getElementById('modal-signout-confirm');
+            if (modal) {
+                modal.classList.add('hidden');
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const cancelBtn = document.getElementById('btn-signout-cancel');
+            if (cancelBtn) {
+                cancelBtn.addEventListener('click', window.closeSignOutModal);
+            }
+            
+            const modal = document.getElementById('modal-signout-confirm');
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) {
+                        window.closeSignOutModal();
+                    }
+                });
+            }
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

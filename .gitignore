@@ -1,0 +1,26 @@
+# Ignore SQLite database
+badminton.db
+badminton_backup.db
+backups/
+*.pre_restore_bak
+*.pre_migration_bak
+*.bak
+*.tmp
+
+
+# Ignore Python cache & temporary folders
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+.idea/
+.vscode/
+# Ignore local secrets
+.env
+scratch/
+
+# Ignore guide documents
+guide.md
+customization_guide.md
+vercel_deployment_guide.md

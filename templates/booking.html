@@ -1,0 +1,224 @@
+{% extends "base.html" %}
+
+{% block title %}Tristar Badminton Academy - Live Slot Booking{% endblock %}
+
+{% block content %}
+<div class="booking-page-container">
+
+    <!-- Header info banner -->
+    <div class="booking-info-card glass-card">
+        <div class="info-card-text">
+            <h2>Reserve Your Arena</h2>
+            <p>Select your date, view active hourly slots, choose your players count and play!</p>
+        </div>
+        <div class="info-card-icon">
+            <i class="fa-solid fa-calendar-check text-accent"></i>
+        </div>
+    </div>
+
+    <!-- Booking Selection Panel -->
+    <section class="booking-controls-section">
+        <!-- Date Selector -->
+        <div class="control-box glass-card">
+            <label for="booking-date-picker"><i class="fa-solid fa-calendar-days text-accent"></i> Select Date</label>
+            <input type="date" id="booking-date-picker" class="booking-input">
+        </div>
+
+        <!-- Court Selector -->
+        <div class="control-box glass-card">
+            <label for="booking-court-select"><i class="fa-solid fa-table-tennis-paddle-ball text-accent"></i> Select
+                Court</label>
+            <select id="booking-court-select" class="booking-input">
+                {% for court in courts %}
+                <option value="{{ court.id }}">{{ court.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </section>
+
+    <!-- Legend bar explaining colors -->
+    <div class="slots-legend glass-card">
+        <div class="legend-item"><span class="legend-dot dot-available"></span> Available</div>
+        <div class="legend-item"><span class="legend-dot dot-booked-me"></span> Your Booking</div>
+        <div class="legend-item"><span class="legend-dot dot-booked"></span> Booked</div>
+        <div class="legend-item"><span class="legend-dot dot-blocked"></span> Blocked</div>
+        <div class="legend-item"><span class="legend-dot dot-expired"></span> Expired</div>
+    </div>
+
+    <div class="slots-refresh-notice-container"
+        style="display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; padding: 0 10px;">
+        <div class="slots-refresh-notice"
+            style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 12px auto; padding: 6px 14px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 20px; font-size: 11px; color: var(--text-secondary); font-family: 'Plus Jakarta Sans', sans-serif; box-sizing: border-box; max-width: 100%; text-align: center; width: fit-content;">
+            <i class="fa-solid fa-arrows-rotate text-accent"></i>
+            <span>Refresh the page to get updated slots</span>
+        </div>
+    </div>
+
+    <!-- Live Grid of Slots -->
+    <section class="slots-display-section">
+        <div class="slots-grid-header">
+            <h3>Hourly Slots Grid</h3>
+            <span class="active-date-label" id="current-selected-date-label">Today</span>
+        </div>
+
+        <!-- Loading state -->
+        <div id="slots-loading" class="slots-loading-spinner hidden">
+            <i class="fa-solid fa-spinner fa-spin"></i> Loading live court availability...
+        </div>
+
+        <!-- Grid layout container -->
+        <div class="slots-grid-container" id="slots-grid">
+            <!-- Dynamically populated via main.js -->
+        </div>
+    </section>
+
+    <div class="slots-refresh-notice-container"
+        style="display: flex; align-items: center; justify-content: center; width: 100%; box-sizing: border-box; padding: 0 10px;">
+        <div class="slots-refresh-notice"
+            style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin: 20px auto 10px auto; padding: 6px 14px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); border-radius: 20px; font-size: 11px; color: var(--text-secondary); font-family: 'Plus Jakarta Sans', sans-serif; box-sizing: border-box; max-width: 100%; text-align: center; width: fit-content;">
+            <i class="fa-solid fa-arrows-rotate text-accent"></i>
+            <span>Refresh the page to get updated slots</span>
+        </div>
+    </div>
+
+    <!-- CONFIRM BOOKING MODAL -->
+    <div class="modal-overlay hidden" id="modal-confirm-booking">
+        <div class="modal-card glass-card slide-up">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-circle-check text-accent"></i> Confirm Court Booking</h3>
+                <button class="modal-close-btn" onclick="closeBookingModal('confirm')">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <div class="booking-summary-list">
+                    <div class="summary-item">
+                        <span class="label">Court:</span>
+                        <span class="value" id="modal-summary-court">Tristar Premier Court</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="label">Date:</span>
+                        <span class="value" id="modal-summary-date">2026-06-02</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="label">Time Slot:</span>
+                        <span class="value" id="modal-summary-time">08:00 AM - 09:00 AM</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="label">Hourly Price:</span>
+                        <span class="value text-accent" id="modal-summary-price">₹500.00</span>
+                    </div>
+                </div>
+
+                <div class="booking-inputs-block" id="modal-members-container">
+                    <!-- Players Count -->
+                    <div class="input-row">
+                        <label for="booking-members-count">
+                            <strong><i class="fa-solid fa-users text-accent"></i> Total Members / Players:</strong>
+                            <span class="subtext">Include yourself</span>
+                        </label>
+                        <div class="players-counter">
+                            <button type="button" class="counter-btn" onclick="adjustPlayers(-1)">-</button>
+                            <input type="number" id="booking-members-count" value="2" min="1" readonly>
+                            <button type="button" class="counter-btn" onclick="adjustPlayers(1)">+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cancellation-policy-hint">
+                    <i class="fa-solid fa-circle-info"></i> Choose the payment method and read the instructions properly.
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn-modal-cancel" onclick="closeBookingModal('confirm')">Cancel</button>
+                <button class="btn-modal-confirm" id="btn-submit-booking-action">
+                    <i class="fa-solid fa-credit-card"></i> Pay & Book Now
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAYMENT METHOD SELECTION MODAL -->
+    <div class="modal-overlay hidden" id="modal-payment-method" style="z-index: 1001;">
+        <div class="modal-card glass-card slide-up" style="max-width: 400px; margin: auto;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-credit-card text-accent"></i> Select Payment Method</h3>
+                <button class="modal-close-btn" onclick="closePaymentMethodModal()">&times;</button>
+            </div>
+            <div class="modal-body text-center" style="padding: 24px 20px; text-align: center;">
+                <p style="margin-bottom: 20px; font-size: 14px; color: var(--text-secondary); line-height: 1.5;">Choose how you would like to pay for this booking:</p>
+                
+                <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+                    <button class="btn-modal-confirm" id="btn-pay-offline" onclick="selectPaymentMethod('offline')" style="padding: 14px; display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); color: var(--text-primary); width: 100%; cursor: pointer; border-radius: 8px;">
+                        <i class="fa-solid fa-handshake text-accent"></i> Pay after play (Offline)
+                    </button>
+                </div>
+            </div>
+            <div class="modal-footer" style="justify-content: center; padding: 15px 20px;">
+                <button class="btn-modal-cancel" onclick="closePaymentMethodModal()" style="width: 100%;">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- OFFLINE CONFIRMATION MODAL -->
+    <div class="modal-overlay hidden" id="modal-confirm-offline" style="z-index: 1002;">
+        <div class="modal-card glass-card slide-up" style="max-width: 400px; margin: auto;">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-circle-question text-accent"></i> Confirm Offline Booking</h3>
+                <button class="modal-close-btn" onclick="closeOfflineConfirmModal()">&times;</button>
+            </div>
+            <div class="modal-body text-center" style="padding: 24px 20px; text-align: center; line-height: 1.5;">
+                <p style="font-size: 15px; margin-bottom: 12px; color: var(--text-primary);">Are you sure you want to book this slot with <strong>Pay after play (Offline)</strong>?</p>
+                <p style="font-size: 13px; color: var(--text-secondary);">You will pay directly at the venue after your slot timing has ended.</p>
+            </div>
+            <div class="modal-footer" style="display: flex; gap: 12px; padding: 15px 20px;">
+                <button class="btn-modal-cancel" onclick="closeOfflineConfirmModal()" style="flex: 1; margin: 0;">No, Go Back</button>
+                <button class="btn-modal-confirm" onclick="confirmOfflineBooking()" style="flex: 1; margin: 0; border: none; cursor: pointer; border-radius: 8px;">Yes, Book Slot</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CANCEL BOOKING MODAL -->
+    <div class="modal-overlay hidden" id="modal-cancel-booking">
+        <div class="modal-card glass-card slide-up">
+            <div class="modal-header">
+                <h3><i class="fa-solid fa-circle-exclamation text-error"></i> Cancel Booking</h3>
+                <button class="modal-close-btn" onclick="closeBookingModal('cancel')">&times;</button>
+            </div>
+
+            <div class="modal-body">
+                <p>Are you sure you want to cancel this booking? The slot will immediately become available for other
+                    players.</p>
+
+                <div class="booking-summary-list cancel-summary">
+                    <div class="summary-item">
+                        <span class="label">Court:</span>
+                        <span class="value" id="cancel-summary-court">Tristar Premier Court</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="label">Date:</span>
+                        <span class="value" id="cancel-summary-date">2026-06-02</span>
+                    </div>
+                    <div class="summary-item">
+                        <span class="label">Time:</span>
+                        <span class="value" id="cancel-summary-time">08:00 AM - 09:00 AM</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn-modal-cancel" onclick="closeBookingModal('cancel')">Keep Booking</button>
+                <button class="btn-modal-confirm btn-danger" id="btn-submit-cancellation-action">
+                    <i class="fa-solid fa-trash-can"></i> Confirm Cancellation
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Include main booking script -->
+<script src="{{ url_for('static', filename='js/main.js') }}?v={{ range(1, 100000) | random }}"></script>
+{% endblock %}
