@@ -22,6 +22,7 @@
             mobile: {{ user.mobile | tojson if user else 'null' }}
         };
     </script>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
     {% block extra_css %}{% endblock %}
 </head>
 <body class="dark-theme">
@@ -218,8 +219,8 @@
             
             <div class="footer-contact">
                 <h4>Contact Details</h4>
-                <p><i class="fa-solid fa-phone text-accent"></i> +91 9994093575</p>
-                <p><i class="fa-solid fa-envelope text-accent"></i> contact@tristarbadminton.com</p>
+                <p><i class="fa-solid fa-phone text-accent"></i> +91 8866846328</p>
+                <p><i class="fa-solid fa-envelope text-accent"></i> tristarbadminton@gmail.com</p>
                 <p><i class="fa-solid fa-clock text-accent"></i> Open Everyday: 4 AM - 11 PM</p>
             </div>
 
@@ -920,11 +921,209 @@
             }
         };
 
+        window.bookingPingInterval = null;
+
+        window.startBookingPing = function(bookingId, cancelToken) {
+            window.stopBookingPing();
+            
+            const sendPing = () => {
+                const params = new URLSearchParams();
+                params.append('booking_id', bookingId);
+                params.append('cancellation_token', cancelToken);
+                
+                fetch('/api/book/ping', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: params.toString()
+                }).catch(err => console.error("Heartbeat ping failed:", err));
+            };
+            
+            sendPing();
+            window.bookingPingInterval = setInterval(sendPing, 2000);
+        };
+
+        window.stopBookingPing = function() {
+            if (window.bookingPingInterval) {
+                clearInterval(window.bookingPingInterval);
+                window.bookingPingInterval = null;
+            }
+        };
+
+        window.cancelPreBooking = function(bookingId, cancelToken, showNotification = false) {
+            if (!bookingId) return Promise.resolve();
+
+            window.stopBookingPing();
+            localStorage.removeItem('pending_booking_release');
+            sessionStorage.removeItem('active_payment_modal');
+
+            const params = new URLSearchParams();
+            params.append('booking_id', bookingId);
+            params.append('cancellation_token', cancelToken);
+
+            return fetch('/api/cancel', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: params.toString()
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (showNotification) {
+                    const isMembership = bookingId >= 1000000;
+                    window.showToast(isMembership ? "Membership subscription cancelled." : "Booking cancelled. Slot not booked.", "warning");
+                }
+                if (typeof loadLiveSlots === 'function') {
+                    loadLiveSlots();
+                }
+            })
+            .catch(err => console.error("Error releasing slot:", err));
+        };
+
+        window.startRazorpayPayment = function(bookingId, bookingType, amount, cancelToken, agreementDetails = null) {
+            // Enable unload prompt
+            window.removeEventListener('beforeunload', handleBeforeUnload);
+            window.addEventListener('beforeunload', handleBeforeUnload);
+
+            fetch('/api/payment/create-order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ booking_id: bookingId, booking_type: bookingType })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const options = {
+                        "key": data.key_id || "rzp_test_mockkey",
+                        "amount": data.amount,
+                        "currency": data.currency,
+                        "name": "Tristar Badminton Academy",
+                        "description": bookingType === 'hourly' ? "Court Slot Booking" : "Membership Subscription",
+                        "order_id": data.order_id,
+                        "handler": function (response) {
+                            window.verifyPayment(bookingId, bookingType, response, amount, cancelToken, agreementDetails);
+                        },
+                        "prefill": {
+                            "name": (window.currentUser && window.currentUser.name) ? window.currentUser.name : "",
+                            "email": (window.currentUser && window.currentUser.email) ? window.currentUser.email : "",
+                            "contact": (window.currentUser && window.currentUser.mobile) ? window.currentUser.mobile : ""
+                        },
+                        "theme": {
+                            "color": "#10B981"
+                        },
+                        "modal": {
+                            "ondismiss": function() {
+                                window.removeEventListener('beforeunload', handleBeforeUnload);
+                                window.cancelPreBooking(bookingId, cancelToken, true);
+                                if (typeof closeBookingModal === 'function') {
+                                    closeBookingModal('confirm');
+                                }
+                            }
+                        }
+                    };
+                    const rzp = new Razorpay(options);
+                    rzp.open();
+                } else {
+                    window.removeEventListener('beforeunload', handleBeforeUnload);
+                    window.showToast(data.message || "Failed to initiate payment.", "error");
+                    window.cancelPreBooking(bookingId, cancelToken, true);
+                    if (typeof closeBookingModal === 'function') {
+                        closeBookingModal('confirm');
+                    }
+                }
+            })
+            .catch(err => {
+                window.removeEventListener('beforeunload', handleBeforeUnload);
+                console.error("Error creating Razorpay order:", err);
+                window.showToast("Failed to initiate payment due to network error.", "error");
+                window.cancelPreBooking(bookingId, cancelToken, true);
+                if (typeof closeBookingModal === 'function') {
+                    closeBookingModal('confirm');
+                }
+            });
+        };
+
+        window.verifyPayment = function(bookingId, bookingType, rzpResponse, amount, cancelToken, agreementDetails) {
+            fetch('/api/payment/verify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    booking_id: bookingId,
+                    booking_type: bookingType,
+                    razorpay_order_id: rzpResponse.razorpay_order_id,
+                    razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                    razorpay_signature: rzpResponse.razorpay_signature
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                window.removeEventListener('beforeunload', handleBeforeUnload);
+                if (data.success) {
+                    window.stopBookingPing();
+                    localStorage.removeItem('pending_booking_release');
+                    
+                    const successMessage = bookingType === 'hourly' ? "Slot booked successfully via Razorpay!" : "Membership subscription booked successfully!";
+                    sessionStorage.setItem('booking_success_msg', successMessage);
+                    
+                    if (agreementDetails) {
+                        const isMembership = bookingType === 'membership';
+                        if (isMembership) {
+                            sessionStorage.setItem('pending_membership_agreement', JSON.stringify(agreementDetails));
+                        } else {
+                            sessionStorage.setItem('pending_slot_receipt', JSON.stringify(agreementDetails));
+                        }
+                    }
+                    
+                    window.location.href = '/profile';
+                } else {
+                    window.showToast(data.message || "Payment verification failed.", "error");
+                    window.cancelPreBooking(bookingId, cancelToken, true);
+                }
+            })
+            .catch(err => {
+                window.removeEventListener('beforeunload', handleBeforeUnload);
+                console.error("Error verifying payment:", err);
+                window.showToast("Payment verification request timed out.", "error");
+                window.cancelPreBooking(bookingId, cancelToken, true);
+            });
+        };
+
         function handleBeforeUnload(e) {
             e.preventDefault();
             e.returnValue = 'You have a pending payment. Are you sure you want to leave?';
             return e.returnValue;
         }
+
+        // Safety Net Unload Handler: cancels pending reservation if window is closed or page navigated away
+        const handleUnload = () => {
+            const pendingRelease = localStorage.getItem('pending_booking_release');
+            if (pendingRelease) {
+                try {
+                    const parsed = JSON.parse(pendingRelease);
+                    if (parsed && parsed.booking_id && parsed.cancellation_token) {
+                        localStorage.removeItem('pending_booking_release');
+                        
+                        const params = new URLSearchParams();
+                        params.append('booking_id', parsed.booking_id);
+                        params.append('cancellation_token', parsed.cancellation_token);
+                        
+                        if (navigator.sendBeacon) {
+                            navigator.sendBeacon('/api/cancel', params);
+                        } else {
+                            fetch('/api/cancel', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                                body: params.toString(),
+                                keepalive: true
+                            });
+                        }
+                    }
+                } catch (e) {
+                    console.error("Safety net unload error:", e);
+                }
+            }
+        };
+        window.addEventListener('pagehide', handleUnload);
+        window.addEventListener('beforeunload', handleUnload);
+        window.addEventListener('unload', handleUnload);
 
         window.showUPIPaymentModal = function(amount, redirectUrl, bookingId, restoredState = null, restoredSecondsLeft = null, successMessage = null, agreementDetails = null) {
             const modal = document.getElementById('modal-upi-payment');

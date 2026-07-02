@@ -7,35 +7,6 @@ let currentBookingPrice = 0.0;
 let currentCancelToken = null;
 let bookingPingInterval = null;
 
-function startBookingPing(bookingId, cancelToken) {
-    stopBookingPing();
-    
-    const sendPing = () => {
-        const params = new URLSearchParams();
-        params.append('booking_id', bookingId);
-        params.append('cancellation_token', cancelToken);
-        
-        fetch('/api/book/ping', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: params.toString()
-        }).catch(err => console.error("Heartbeat ping failed:", err));
-    };
-    
-    // Send initial ping immediately
-    sendPing();
-    
-    // Repeat every 2 seconds
-    bookingPingInterval = setInterval(sendPing, 2000);
-}
-
-function stopBookingPing() {
-    if (bookingPingInterval) {
-        clearInterval(bookingPingInterval);
-        bookingPingInterval = null;
-    }
-}
-
 document.addEventListener('DOMContentLoaded', () => {
     initBookingPage();
 });
@@ -106,43 +77,6 @@ function initBookingPage() {
             }
         });
     }
-
-    // Immediately cancel pending booking if the window is closed, reloaded, or navigated away from
-    let hasSentCancel = false;
-    const handleUnload = () => {
-        if (currentBookingId && !hasSentCancel) {
-            const bookingIdToCancel = currentBookingId;
-            const tokenToCancel = currentCancelToken;
-            hasSentCancel = true;
-            currentBookingId = null; // Clear immediately to prevent duplicate requests
-            currentCancelToken = null;
-            
-            const params = new URLSearchParams();
-            params.append('booking_id', bookingIdToCancel);
-            params.append('cancellation_token', tokenToCancel);
-
-            if (navigator.sendBeacon) {
-                navigator.sendBeacon('/api/cancel', params);
-            } else {
-                fetch('/api/cancel', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: params.toString(),
-                    keepalive: true
-                });
-            }
-
-            // Synchronous delay (200ms) to allow mobile browsers to transmit the request
-            // before the operating system suspends the browser process or network sockets.
-            const start = Date.now();
-            while (Date.now() - start < 200) {
-                // Busy wait
-            }
-        }
-    };
-    window.addEventListener('pagehide', handleUnload);
-    window.addEventListener('beforeunload', handleUnload);
-    window.addEventListener('unload', handleUnload);
 
     // Auto-refresh the slots grid every 5 seconds for real-time updates
     const pollInterval = setInterval(() => {
@@ -423,9 +357,8 @@ function preBookSlotAndShowPaymentMethod() {
                 booking_id: data.booking.id,
                 cancellation_token: data.booking.cancellation_token
             }));
-
             // Start sending heartbeat pings to keep the reservation active
-            startBookingPing(data.booking.id, data.booking.cancellation_token);
+            window.startBookingPing(data.booking.id, data.booking.cancellation_token);
 
             // Transition to payment method selection modal
             document.getElementById('modal-confirm-booking').classList.add('hidden');
@@ -482,9 +415,9 @@ function cancelPreBooking(bookingId, showNotification = false) {
 
 // Payment Selection Modal Handlers
 function closePaymentMethodModal() {
-    stopBookingPing(); // Stop heartbeat pings
+    window.stopBookingPing(); // Stop heartbeat pings
     if (currentBookingId) {
-        cancelPreBooking(currentBookingId, true);
+        window.cancelPreBooking(currentBookingId, currentCancelToken, true);
     }
     document.getElementById('modal-payment-method').classList.add('hidden');
     // Hide confirm modal too since reservation was cancelled
@@ -500,6 +433,31 @@ function selectPaymentMethod(method) {
     if (method === 'offline') {
         document.getElementById('modal-payment-method').classList.add('hidden');
         document.getElementById('modal-confirm-offline').classList.remove('hidden');
+    } else if (method === 'online') {
+        document.getElementById('modal-payment-method').classList.add('hidden');
+        
+        // details for receipt PDF/image generation on success
+        const courtSelect = document.getElementById('booking-court-select');
+        const courtName = courtSelect && courtSelect.selectedIndex >= 0 ? courtSelect.options[courtSelect.selectedIndex].text : 'Tristar Court';
+        const timeSlotText = document.getElementById('modal-summary-time') ? document.getElementById('modal-summary-time').innerText : '';
+        const dateVal = document.getElementById('booking-date-picker') ? document.getElementById('booking-date-picker').value : '';
+        const playersCount = parseInt(document.getElementById('booking-members-count').value) || 2;
+        
+        const receiptDetails = {
+            booking_id: currentBookingId,
+            name: (window.currentUser && window.currentUser.name) ? window.currentUser.name : 'Anonymous Player',
+            email: (window.currentUser && window.currentUser.email) ? window.currentUser.email : '',
+            mobile: (window.currentUser && window.currentUser.mobile) ? window.currentUser.mobile : '',
+            court_name: courtName,
+            time_range: timeSlotText,
+            date: dateVal,
+            num_members: playersCount,
+            amount: currentBookingPrice,
+            created_at: new Date().toISOString(),
+            payment_method: 'online'
+        };
+        
+        window.startRazorpayPayment(currentBookingId, 'hourly', currentBookingPrice, currentCancelToken, receiptDetails);
     }
 }
 
@@ -532,7 +490,7 @@ function confirmOfflineBooking() {
 
         if (data.success) {
             // Stop heartbeat pings
-            stopBookingPing();
+            window.stopBookingPing();
             // Clear localStorage tracking as booking is successfully completed
             localStorage.removeItem('pending_booking_release');
             try {
@@ -567,7 +525,7 @@ function confirmOfflineBooking() {
             window.location.href = '/profile';
         } else {
             window.showToast(data.message || "Failed to complete booking.", 'error');
-            cancelPreBooking(currentBookingId, true);
+            window.cancelPreBooking(currentBookingId, currentCancelToken, true);
             currentBookingId = null;
             selectedSlotId = null;
             currentCancelToken = null;
@@ -581,7 +539,7 @@ function confirmOfflineBooking() {
         console.error("Error confirming offline booking:", err);
         window.showToast("Request timed out.", 'error');
         if (currentBookingId) {
-            cancelPreBooking(currentBookingId, true);
+            window.cancelPreBooking(currentBookingId, currentCancelToken, true);
             currentBookingId = null;
             selectedSlotId = null;
             currentCancelToken = null;

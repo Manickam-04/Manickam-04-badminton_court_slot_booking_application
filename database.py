@@ -241,6 +241,36 @@ def init_db():
             conn.commit()
             print("Migration: Added cancellation_token column to bookings table.")
             
+        # 8. bookings table: razorpay_payment_id & razorpay_order_id
+        if not column_exists(cursor, 'bookings', 'razorpay_payment_id'):
+            cursor.execute("ALTER TABLE bookings ADD COLUMN razorpay_payment_id VARCHAR(255);")
+            conn.commit()
+            print("Migration: Added razorpay_payment_id column to bookings table.")
+        if not column_exists(cursor, 'bookings', 'razorpay_order_id'):
+            cursor.execute("ALTER TABLE bookings ADD COLUMN razorpay_order_id VARCHAR(255);")
+            conn.commit()
+            print("Migration: Added razorpay_order_id column to bookings table.")
+            
+        # 9. memberships table: payment_method & cancellation_token
+        if not column_exists(cursor, 'memberships', 'payment_method'):
+            cursor.execute("ALTER TABLE memberships ADD COLUMN payment_method VARCHAR(50) DEFAULT 'online';")
+            conn.commit()
+            print("Migration: Added payment_method column to memberships table.")
+        if not column_exists(cursor, 'memberships', 'cancellation_token'):
+            cursor.execute("ALTER TABLE memberships ADD COLUMN cancellation_token VARCHAR(255);")
+            conn.commit()
+            print("Migration: Added cancellation_token column to memberships table.")
+            
+        # 10. memberships table: razorpay_payment_id & razorpay_order_id
+        if not column_exists(cursor, 'memberships', 'razorpay_payment_id'):
+            cursor.execute("ALTER TABLE memberships ADD COLUMN razorpay_payment_id VARCHAR(255);")
+            conn.commit()
+            print("Migration: Added razorpay_payment_id column to memberships table.")
+        if not column_exists(cursor, 'memberships', 'razorpay_order_id'):
+            cursor.execute("ALTER TABLE memberships ADD COLUMN razorpay_order_id VARCHAR(255);")
+            conn.commit()
+            print("Migration: Added razorpay_order_id column to memberships table.")
+            
     except Exception as e:
         conn.rollback()
         print(f"Error during schema execution: {e}")

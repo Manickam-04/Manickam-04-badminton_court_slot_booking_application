@@ -83,10 +83,53 @@
                 <div class="membership-icon">
                     <i class="fa-solid fa-calendar-check"></i>
                 </div>
-                <h3>1 Month</h3>
+                <h3>1 Month Plan</h3>
                 <p class="membership-desc">Lock your favorite daily slot for a full month. Ideal for testing your schedule.</p>
                 <div class="membership-features">
-                    <span><i class="fa-solid fa-check text-accent"></i>Standard time slot</span>
+                    <span><i class="fa-solid fa-check text-accent"></i> Standard time slot daily</span>
+                    <span><i class="fa-solid fa-check text-accent"></i> Instant secure reservation</span>
+                </div>
+            </div>
+            
+            <!-- 3 Months Card -->
+            <div class="membership-card glass-card">
+                <div class="membership-badge" style="background: var(--color-accent); color: #061912;">Popular</div>
+                <div class="membership-icon">
+                    <i class="fa-solid fa-calendar-days"></i>
+                </div>
+                <h3>3 Months Plan</h3>
+                <p class="membership-desc">Lock your preferred slot for 3 months. Perfect balance of price and schedule lock.</p>
+                <div class="membership-features">
+                    <span><i class="fa-solid fa-check text-accent"></i> Standard time slot daily</span>
+                    <span><i class="fa-solid fa-check text-accent"></i> Priority support & rescheduling</span>
+                </div>
+            </div>
+
+            <!-- 6 Months Card -->
+            <div class="membership-card glass-card">
+                <div class="membership-badge">Semi-Annual</div>
+                <div class="membership-icon">
+                    <i class="fa-solid fa-calendar-plus"></i>
+                </div>
+                <h3>6 Months Plan</h3>
+                <p class="membership-desc">Secure your court timings semi-annually. Tailored for dedicated seasonal players.</p>
+                <div class="membership-features">
+                    <span><i class="fa-solid fa-check text-accent"></i> Standard time slot daily</span>
+                    <span><i class="fa-solid fa-check text-accent"></i> Elite access to local leagues</span>
+                </div>
+            </div>
+
+            <!-- 1 Year Card -->
+            <div class="membership-card glass-card">
+                <div class="membership-badge" style="background: #fbbf24; color: #061912;">Best Value</div>
+                <div class="membership-icon">
+                    <i class="fa-solid fa-crown text-accent"></i>
+                </div>
+                <h3>1 Year Plan</h3>
+                <p class="membership-desc">Ultimate daily court access annual pass. Experience the absolute best rates.</p>
+                <div class="membership-features">
+                    <span><i class="fa-solid fa-check text-accent"></i> Standard time slot daily</span>
+                    <span><i class="fa-solid fa-check text-accent"></i> Free coaching consultation</span>
                 </div>
             </div>
         </div>
@@ -98,14 +141,8 @@
                     <span class="booking-status"><i class="fa-solid fa-circle-info fa-bounce text-accent"></i> EXCLUSIVE BOOKINGS</span>
                     <h3>Book Your Subscription Membership</h3>
                     <p>Reserve your preferred daily time slot for the entire subscription period instantly. You can also contact our manager Paularun directly for corporate queries.</p>
-                    
-                    <div style="margin-top: 25px; display: flex; flex-direction: column; gap: 10px;">
-                        <button class="btn-book-slot-cta pulse" style="border: none; width: 100%; display: flex; justify-content: center;">
-                            <i class="fa-solid fa-crown"></i> Contact the Manager and join the WhatsApp membership group
-                        </button>
-                    </div>
 
-                    <!-- <div style="margin-top: 25px; display: flex; flex-direction: column; gap: 10px;">
+                    <div style="margin-top: 25px; display: flex; flex-direction: column; gap: 10px;">
                         {% if user %}
                             <button class="btn-book-slot-cta pulse" style="border: none; width: 100%; display: flex; justify-content: center;" onclick="openMembershipModal()">
                                 <i class="fa-solid fa-crown"></i> Book Membership Online Now
@@ -115,21 +152,21 @@
                                 <i class="fa-solid fa-right-to-bracket"></i> Login to Book Membership
                             </a>
                         {% endif %}
-                    </div> -->
+                    </div>
                 </div>
                 <div class="highlight-contact-details" style="display: flex; flex-direction: column; justify-content: center; gap: 15px;">
                     <div class="contact-card">
                         <div class="contact-icon"><i class="fa-solid fa-user-tie"></i></div>
                         <div class="contact-info">
                             <span class="contact-label">Academy Manager</span>
-                            <span class="contact-value highlight-value">M. PAULARUN</span>
+                            <span class="contact-value highlight-value">Govind</span>
                         </div>
                     </div>
                     <div class="contact-card">
                         <div class="contact-icon"><i class="fa-solid fa-phone-volume text-accent"></i></div>
                         <div class="contact-info">
                             <span class="contact-label">Call to Enquire</span>
-                            <a href="tel:+919994093575" class="contact-value highlight-value phone-link">+91 9994093575</a>
+                            <a href="tel:+918866846328" class="contact-value highlight-value phone-link">+91 8866846328</a>
                         </div>
                     </div>
                 </div>
@@ -241,7 +278,7 @@
         </div>
     </section>
     
-    {# <!-- BOOK MEMBERSHIP MODAL -->
+    <!-- BOOK MEMBERSHIP MODAL -->
     <div class="modal-overlay hidden" id="modal-book-membership">
         <div class="modal-card glass-card slide-up">
             <div class="modal-header" style="padding: 20px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
@@ -270,6 +307,9 @@
                         <label for="membership-duration" style="font-size: 13px; font-weight: 600; color: var(--text-secondary);"><i class="fa-solid fa-hourglass-half text-accent"></i> Duration</label>
                         <select id="membership-duration" class="booking-input" required style="width: 100%; margin-top: 5px;" onchange="loadMembershipSlots()">
                             <option value="1 Month">1 Month</option>
+                            <option value="3 Months">3 Months</option>
+                            <option value="6 Months">6 Months</option>
+                            <option value="1 Year">1 Year</option>
                         </select>
                     </div>
 
@@ -315,7 +355,6 @@
             </form>
         </div>
     </div>
-</div> #}
 {% endblock %}
 
 {% block extra_js %}
@@ -616,6 +655,20 @@
             if (data.success) {
                 closeMembershipModal();
                 
+                const amount = data.membership.amount;
+                const membershipId = data.membership.id;
+                const bookingId = membershipId + 1000000;
+                const cancelToken = data.membership.cancellation_token;
+
+                // Store in localStorage for safety net release on reload
+                localStorage.setItem('pending_booking_release', JSON.stringify({
+                    booking_id: bookingId,
+                    cancellation_token: cancelToken
+                }));
+
+                // Start sending heartbeat pings
+                window.startBookingPing(bookingId, cancelToken);
+                
                 let details = null;
                 try {
                     const courtSelect = document.getElementById('membership-court-select');
@@ -633,18 +686,16 @@
                         start_date: data.membership.start_date,
                         end_date: data.membership.end_date,
                         duration: data.membership.duration,
-                        amount: data.membership.amount,
+                        amount: amount,
                         created_at: new Date().toISOString(),
-                        membership_id: data.membership.id
+                        membership_id: membershipId
                     };
                 } catch (err) {
                     console.error("Error generating agreement details:", err);
                 }
 
-                const amount = (data.membership && data.membership.amount) ? data.membership.amount : 0;
-                const membershipId = (data.membership && data.membership.id) ? data.membership.id : null;
-                const bookingId = membershipId ? membershipId + 1000000 : null;
-                window.showUPIPaymentModal(amount, '/profile', bookingId, null, null, 'Membership subscription booked successfully!', details);
+                // Start Razorpay Checkout
+                window.startRazorpayPayment(bookingId, 'membership', amount, cancelToken, details);
             } else {
                 closeMembershipModal();
                 window.showToast(data.message || "Failed to book membership.", 'error');

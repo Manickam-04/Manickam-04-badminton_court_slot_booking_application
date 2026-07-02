@@ -48,6 +48,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     cancelled_at VARCHAR(50),
     payment_method VARCHAR(50) DEFAULT 'online',
     cancellation_token VARCHAR(255),
+    razorpay_payment_id VARCHAR(255),
+    razorpay_order_id VARCHAR(255),
     FOREIGN KEY(user_id) REFERENCES users(id),
     FOREIGN KEY(court_id) REFERENCES courts(id),
     FOREIGN KEY(slot_id) REFERENCES slots(id)
@@ -100,6 +102,10 @@ CREATE TABLE IF NOT EXISTS memberships (
     status VARCHAR(50) NOT NULL DEFAULT 'confirmed', -- 'confirmed' or 'cancelled'
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     cancelled_at VARCHAR(50),
+    payment_method VARCHAR(50) DEFAULT 'online',
+    cancellation_token VARCHAR(255),
+    razorpay_payment_id VARCHAR(255),
+    razorpay_order_id VARCHAR(255),
     FOREIGN KEY(user_id) REFERENCES users(id),
     FOREIGN KEY(court_id) REFERENCES courts(id),
     FOREIGN KEY(slot_id) REFERENCES slots(id)

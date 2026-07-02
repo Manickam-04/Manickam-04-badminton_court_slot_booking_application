@@ -23,6 +23,75 @@ app.config.update(
 # Initialize database on startup
 database.init_db()
 
+import hmac
+import hashlib
+import base64
+
+def get_razorpay_creds():
+    key_id = os.environ.get('RAZORPAY_KEY_ID', '').strip('\'" \t\r\n')
+    key_secret = os.environ.get('RAZORPAY_KEY_SECRET', '').strip('\'" \t\r\n')
+    return key_id, key_secret
+
+def create_razorpay_order_api(amount_paise, receipt_id):
+    key_id, key_secret = get_razorpay_creds()
+    if not key_id or not key_secret:
+        # Mock mode if keys are not set
+        return {
+            'id': f"order_mock_{secrets.token_hex(8)}",
+            'amount': amount_paise,
+            'currency': 'INR',
+            'receipt': receipt_id,
+            'status': 'created'
+        }
+        
+    url = "https://api.razorpay.com/v1/orders"
+    payload = json.dumps({
+        "amount": amount_paise,
+        "currency": "INR",
+        "receipt": receipt_id
+    }).encode('utf-8')
+    
+    req = urllib.request.Request(url, data=payload, method='POST')
+    auth_str = f"{key_id}:{key_secret}"
+    auth_b64 = base64.b64encode(auth_str.encode('utf-8')).decode('utf-8')
+    req.add_header('Authorization', f'Basic {auth_b64}')
+    req.add_header('Content-Type', 'application/json')
+    
+    try:
+        with urllib.request.urlopen(req) as response:
+            return json.loads(response.read().decode('utf-8'))
+    except Exception as e:
+        print(f"Error calling Razorpay Orders API: {e}")
+        # Fall back to mock order structure if API fails
+        return {
+            'id': f"order_mock_{secrets.token_hex(8)}",
+            'amount': amount_paise,
+            'currency': 'INR',
+            'receipt': receipt_id,
+            'status': 'created'
+        }
+
+def verify_razorpay_signature(razorpay_order_id, razorpay_payment_id, razorpay_signature):
+    if razorpay_order_id.startswith("order_mock_"):
+        return True
+        
+    key_id, key_secret = get_razorpay_creds()
+    if not key_secret:
+        return True # Bypass signature check if key_secret is missing
+        
+    msg = f"{razorpay_order_id}|{razorpay_payment_id}"
+    generated_signature = hmac.new(
+        key_secret.encode('utf-8'),
+        msg.encode('utf-8'),
+        hashlib.sha256
+    ).hexdigest()
+    return hmac.compare_digest(generated_signature, razorpay_signature)
+
+@app.context_processor
+def inject_razorpay_key():
+    key_id, _ = get_razorpay_creds()
+    return dict(razorpay_key_id=key_id)
+
 # --- Background Database Backup Scheduler ---
 def start_backup_scheduler():
     import threading
@@ -56,6 +125,9 @@ def start_booking_cleanup_scheduler():
                 # Delete bookings in 'pending_payment' status that haven't sent a heartbeat/ping in the last 10 seconds
                 conn.execute(
                     "DELETE FROM bookings WHERE status = 'pending_payment' AND created_at < NOW() - INTERVAL '10 seconds'"
+                )
+                conn.execute(
+                    "DELETE FROM memberships WHERE status = 'pending_payment' AND created_at < NOW() - INTERVAL '10 seconds'"
                 )
                 conn.commit()
                 conn.close()
@@ -571,6 +643,9 @@ def api_get_slots():
         conn.execute(
             "DELETE FROM bookings WHERE status = 'pending_payment' AND created_at < NOW() - INTERVAL '10 seconds'"
         )
+        conn.execute(
+            "DELETE FROM memberships WHERE status = 'pending_payment' AND created_at < NOW() - INTERVAL '10 seconds'"
+        )
         conn.commit()
 
         # Check if requested date is a weekend (5 = Saturday, 6 = Sunday)
@@ -601,7 +676,7 @@ def api_get_slots():
         memberships_rows = conn.execute(
             """
             SELECT * FROM memberships 
-            WHERE court_id = ? AND status = 'confirmed'
+            WHERE court_id = ? AND status IN ('confirmed', 'pending_payment')
             AND ? BETWEEN start_date AND end_date
             """, (court_id, date_str)
         ).fetchall()
@@ -788,7 +863,7 @@ def api_book_slot():
         existing_membership = conn.execute(
             """
             SELECT id FROM memberships 
-            WHERE court_id = ? AND slot_id = ? AND ? BETWEEN start_date AND end_date AND status = 'confirmed'
+            WHERE court_id = ? AND slot_id = ? AND ? BETWEEN start_date AND end_date AND status IN ('confirmed', 'pending_payment')
             """, (court_id, slot_id, date_str)
         ).fetchone()
         if existing_membership:
@@ -875,10 +950,18 @@ def api_book_ping():
     conn = database.get_db_connection()
     try:
         cursor = conn.cursor()
-        cursor.execute(
-            "UPDATE bookings SET created_at = NOW() WHERE id = ? AND cancellation_token = ? AND status = 'pending_payment'",
-            (int(booking_id), cancellation_token)
-        )
+        booking_id_val = int(booking_id)
+        if booking_id_val >= 1000000:
+            membership_id = booking_id_val - 1000000
+            cursor.execute(
+                "UPDATE memberships SET created_at = NOW() WHERE id = ? AND cancellation_token = ? AND status = 'pending_payment'",
+                (membership_id, cancellation_token)
+            )
+        else:
+            cursor.execute(
+                "UPDATE bookings SET created_at = NOW() WHERE id = ? AND cancellation_token = ? AND status = 'pending_payment'",
+                (booking_id_val, cancellation_token)
+            )
         conn.commit()
         return jsonify({'success': True})
     except Exception as e:
@@ -966,6 +1049,130 @@ def api_confirm_payment():
     finally:
         conn.close()
 
+@app.route('/api/payment/create-order', methods=['POST'])
+def api_payment_create_order():
+    authorized, user = login_required()
+    if not authorized:
+        return jsonify({'success': False, 'message': user}), 401
+        
+    data = request.get_json() or {}
+    booking_id = data.get('booking_id')
+    booking_type = data.get('booking_type', 'hourly') # 'hourly' or 'membership'
+    
+    if not booking_id:
+        return jsonify({'success': False, 'message': 'Booking ID is required.'}), 400
+        
+    conn = database.get_db_connection()
+    try:
+        if booking_type == 'membership':
+            # Map booking_id to actual membership ID if it has 1000000 added
+            actual_id = int(booking_id) - 1000000 if int(booking_id) >= 1000000 else int(booking_id)
+            membership = conn.execute(
+                "SELECT * FROM memberships WHERE id = ? AND user_id = ? AND status = 'pending_payment'",
+                (actual_id, user['id'])
+            ).fetchone()
+            if not membership:
+                return jsonify({'success': False, 'message': 'Membership not found or already verified.'}), 404
+            amount = membership['amount']
+            receipt_id = f"rcpt_mbr_{actual_id}"
+        else:
+            booking = conn.execute(
+                "SELECT * FROM bookings WHERE id = ? AND user_id = ? AND status = 'pending_payment'",
+                (int(booking_id), user['id'])
+            ).fetchone()
+            if not booking:
+                return jsonify({'success': False, 'message': 'Booking not found or already verified.'}), 404
+            amount = booking['total_price']
+            receipt_id = f"rcpt_slot_{booking_id}"
+            
+        amount_paise = int(amount * 100)
+        
+        # Create Razorpay Order
+        order = create_razorpay_order_api(amount_paise, receipt_id)
+        
+        key_id, _ = get_razorpay_creds()
+        
+        return jsonify({
+            'success': True,
+            'order_id': order['id'],
+            'amount': amount_paise,
+            'currency': 'INR',
+            'key_id': key_id
+        })
+    except Exception as e:
+        return jsonify({'success': False, 'message': f"Server error: {str(e)}"}), 500
+    finally:
+        conn.close()
+
+@app.route('/api/payment/verify', methods=['POST'])
+def api_payment_verify():
+    authorized, user = login_required()
+    if not authorized:
+        return jsonify({'success': False, 'message': user}), 401
+        
+    data = request.get_json() or {}
+    booking_id = data.get('booking_id')
+    booking_type = data.get('booking_type', 'hourly') # 'hourly' or 'membership'
+    razorpay_order_id = data.get('razorpay_order_id')
+    razorpay_payment_id = data.get('razorpay_payment_id')
+    razorpay_signature = data.get('razorpay_signature')
+    
+    if not booking_id or not razorpay_order_id or not razorpay_payment_id:
+        return jsonify({'success': False, 'message': 'Missing payment verification details.'}), 400
+        
+    # Signature is required unless it's a mock order
+    if not razorpay_signature and not razorpay_order_id.startswith("order_mock_"):
+        return jsonify({'success': False, 'message': 'Missing payment signature.'}), 400
+        
+    # Verify signature
+    if not verify_razorpay_signature(razorpay_order_id, razorpay_payment_id, razorpay_signature):
+        return jsonify({'success': False, 'message': 'Invalid signature. Payment verification failed.'}), 400
+        
+    conn = database.get_db_connection()
+    try:
+        if booking_type == 'membership':
+            actual_id = int(booking_id) - 1000000 if int(booking_id) >= 1000000 else int(booking_id)
+            membership = conn.execute(
+                "SELECT * FROM memberships WHERE id = ? AND user_id = ? AND status = 'pending_payment'",
+                (actual_id, user['id'])
+            ).fetchone()
+            if not membership:
+                return jsonify({'success': False, 'message': 'Membership booking not found or already verified.'}), 404
+                
+            conn.execute(
+                """
+                UPDATE memberships 
+                SET status = 'confirmed', payment_method = 'online', 
+                    razorpay_payment_id = ?, razorpay_order_id = ?
+                WHERE id = ?
+                """, (razorpay_payment_id, razorpay_order_id, actual_id)
+            )
+            conn.commit()
+        else:
+            booking = conn.execute(
+                "SELECT * FROM bookings WHERE id = ? AND user_id = ? AND status = 'pending_payment'",
+                (int(booking_id), user['id'])
+            ).fetchone()
+            if not booking:
+                return jsonify({'success': False, 'message': 'Booking not found or already verified.'}), 404
+                
+            conn.execute(
+                """
+                UPDATE bookings 
+                SET status = 'confirmed', payment_method = 'online',
+                    razorpay_payment_id = ?, razorpay_order_id = ?
+                WHERE id = ?
+                """, (razorpay_payment_id, razorpay_order_id, int(booking_id))
+            )
+            conn.commit()
+            
+        return jsonify({'success': True, 'message': 'Payment verified and booking confirmed successfully!'})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({'success': False, 'message': f"Server error during verification: {str(e)}"}), 500
+    finally:
+        conn.close()
+
 @app.route('/api/book-membership', methods=['POST'])
 def api_book_membership():
     authorized, user = login_required()
@@ -1041,7 +1248,7 @@ def api_book_membership():
         existing_booking = conn.execute(
             """
             SELECT booking_date FROM bookings 
-            WHERE court_id = ? AND slot_id = ? AND status = 'confirmed'
+            WHERE court_id = ? AND slot_id = ? AND status IN ('confirmed', 'pending_payment')
             AND booking_date BETWEEN ? AND ?
             """, (court_id, slot_id, start_date_str, end_date_str)
         ).fetchone()
@@ -1052,7 +1259,7 @@ def api_book_membership():
         existing_membership = conn.execute(
             """
             SELECT start_date, end_date FROM memberships
-            WHERE court_id = ? AND slot_id = ? AND status = 'confirmed'
+            WHERE court_id = ? AND slot_id = ? AND status IN ('confirmed', 'pending_payment')
             AND start_date <= ? AND end_date >= ?
             """, (court_id, slot_id, end_date_str, start_date_str)
         ).fetchone()
@@ -1063,19 +1270,20 @@ def api_book_membership():
                 'message': f'This slot already has an active membership from {existing_membership["start_date"]} to {existing_membership["end_date"]}.'
             }), 409
             
+        cancel_token = secrets.token_urlsafe(16)
         cursor = conn.cursor()
         cursor.execute(
             """
-            INSERT INTO memberships (user_id, court_id, slot_id, start_date, end_date, duration, amount, status)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'confirmed')
-            """, (user['id'], court_id, slot_id, start_date_str, end_date_str, duration, amount)
+            INSERT INTO memberships (user_id, court_id, slot_id, start_date, end_date, duration, amount, status, payment_method, cancellation_token)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_payment', 'online', ?)
+            """, (user['id'], court_id, slot_id, start_date_str, end_date_str, duration, amount, cancel_token)
         )
         conn.commit()
         membership_id = cursor.lastrowid
         
         return jsonify({
             'success': True,
-            'message': 'Membership subscription booked successfully!',
+            'message': 'Membership subscription initiated successfully!',
             'membership': {
                 'id': membership_id,
                 'court_id': court_id,
@@ -1083,7 +1291,8 @@ def api_book_membership():
                 'start_date': start_date_str,
                 'end_date': end_date_str,
                 'duration': duration,
-                'amount': amount
+                'amount': amount,
+                'cancellation_token': cancel_token
             }
         })
     except Exception as e:
@@ -1152,7 +1361,7 @@ def api_membership_eligible_slots():
             existing_booking = conn.execute(
                 """
                 SELECT booking_date FROM bookings 
-                WHERE court_id = ? AND slot_id = ? AND status = 'confirmed'
+                WHERE court_id = ? AND slot_id = ? AND status IN ('confirmed', 'pending_payment')
                 AND booking_date BETWEEN ? AND ?
                 """, (court_id, slot_id, start_date_str, end_date_str)
             ).fetchone()
@@ -1171,7 +1380,7 @@ def api_membership_eligible_slots():
             existing_membership = conn.execute(
                 """
                 SELECT start_date, end_date FROM memberships
-                WHERE court_id = ? AND slot_id = ? AND status = 'confirmed'
+                WHERE court_id = ? AND slot_id = ? AND status IN ('confirmed', 'pending_payment')
                 AND start_date <= ? AND end_date >= ?
                 """, (court_id, slot_id, end_date_str, start_date_str)
             ).fetchone()
@@ -1245,10 +1454,15 @@ def api_cancel_booking():
             
         conn = database.get_db_connection()
         try:
-            booking = conn.execute("SELECT cancellation_token, status, user_id FROM bookings WHERE id = ?", (booking_id_val,)).fetchone()
-            if booking and booking['status'] == 'pending_payment' and booking['cancellation_token'] == cancellation_token:
+            if booking_id_val >= 1000000:
+                membership_id = booking_id_val - 1000000
+                record = conn.execute("SELECT cancellation_token, status, user_id FROM memberships WHERE id = ?", (membership_id,)).fetchone()
+            else:
+                record = conn.execute("SELECT cancellation_token, status, user_id FROM bookings WHERE id = ?", (booking_id_val,)).fetchone()
+                
+            if record and record['status'] == 'pending_payment' and record['cancellation_token'] == cancellation_token:
                 token_authorized = True
-                token_user_id = booking['user_id']
+                token_user_id = record['user_id']
         except Exception:
             pass
         finally:
@@ -1296,30 +1510,39 @@ def api_cancel_booking():
                 conn.rollback()
                 return jsonify({'success': False, 'message': 'Unauthorized to cancel this membership.'}), 403
                 
-            if user['role'] != 'admin':
-                try:
-                    start_date_dt = datetime.strptime(membership['start_date'], "%Y-%m-%d").date()
-                    if get_local_today() >= start_date_dt:
+            if membership['status'] == 'pending_payment':
+                conn.execute("DELETE FROM memberships WHERE id = ?", (membership_id,))
+                conn.commit()
+                return jsonify({
+                    'success': True, 
+                    'message': 'Pending membership released successfully.',
+                    'payment_method': 'online'
+                })
+            else:
+                if user['role'] != 'admin':
+                    try:
+                        start_date_dt = datetime.strptime(membership['start_date'], "%Y-%m-%d").date()
+                        if get_local_today() >= start_date_dt:
+                            conn.rollback()
+                            return jsonify({'success': False, 'message': 'Cannot cancel a membership subscription after its start date.'}), 400
+                    except Exception:
                         conn.rollback()
-                        return jsonify({'success': False, 'message': 'Cannot cancel a membership subscription after its start date.'}), 400
-                except Exception:
+                        return jsonify({'success': False, 'message': 'Error validating membership timing.'}), 400
+                        
+                if membership['status'] == 'cancelled':
                     conn.rollback()
-                    return jsonify({'success': False, 'message': 'Error validating membership timing.'}), 400
+                    return jsonify({'success': False, 'message': 'Membership is already cancelled.'}), 400
                     
-            if membership['status'] == 'cancelled':
-                conn.rollback()
-                return jsonify({'success': False, 'message': 'Membership is already cancelled.'}), 400
-                
-            conn.execute(
-                "UPDATE memberships SET status = 'cancelled', cancelled_at = ? WHERE id = ?", 
-                (get_local_now().strftime('%Y-%m-%d %H:%M:%S'), membership_id)
-            )
-            conn.commit()
-            return jsonify({
-                'success': True, 
-                'message': 'Membership subscription cancelled successfully.',
-                'payment_method': 'online'
-            })
+                conn.execute(
+                    "UPDATE memberships SET status = 'cancelled', cancelled_at = ? WHERE id = ?", 
+                    (get_local_now().strftime('%Y-%m-%d %H:%M:%S'), membership_id)
+                )
+                conn.commit()
+                return jsonify({
+                    'success': True, 
+                    'message': 'Membership subscription cancelled successfully.',
+                    'payment_method': 'online'
+                })
             
         else:
             # Cancel hourly booking
